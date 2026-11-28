@@ -71,6 +71,7 @@ patient:
   age: 52
   sex: female
   setting: "General practice, first consultation about these symptoms"
+  avatar: angela
 
 sections:
   - "Presenting complaint"

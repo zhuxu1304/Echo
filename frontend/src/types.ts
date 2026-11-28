@@ -109,6 +109,8 @@ export interface SessionView {
   case_title: string;
   patient_name: string;
   patient_age: number;
+  patient_sex: string;
+  patient_avatar: string | null;
   setting: string;
   persona_id: string;
   persona_label: string;
@@ -131,6 +133,7 @@ export interface SessionSummary {
   branch_count: number;
   /** Most recently active branch that still accepts questions. */
   resume_branch_id: string | null;
+  review_branch_id: string;
   /** When every branch has ended: the turn a new attempt forks from. */
   retry_exchange_id: string | null;
   last_student_text: string | null;
@@ -256,6 +259,24 @@ export interface OptionItem {
 export interface DevOptions {
   cases: OptionItem[];
   personas: OptionItem[];
+}
+
+/** Result of validating (and optionally adding) an admin-uploaded case. */
+export interface CasePreview {
+  id: string;
+  title: string;
+  summary: string;
+  working_diagnosis: string;
+  patient_name: string;
+  patient_age: number;
+  patient_sex: string;
+  patient_avatar: string | null;
+  setting: string;
+  sections: number;
+  topics: number;
+  facts: number;
+  personas: number;
+  added: boolean;
 }
 
 export interface SessionOverrides {

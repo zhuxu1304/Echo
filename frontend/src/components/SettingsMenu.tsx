@@ -1,12 +1,18 @@
 import { useEffect, useId, useRef, useState } from "react";
+import AddCaseDialog from "./AddCaseDialog";
 
 interface Props {
   coachingMode: boolean;
   onCoachingModeChange: (value: boolean) => void;
+  /** The server allows admin tools (DEV_MODE_ALLOWED). */
+  adminEnabled: boolean;
+  onCaseAdded: (caseId: string) => void;
+  onStartCase: (caseId: string) => void;
 }
 
-export default function SettingsMenu({ coachingMode, onCoachingModeChange }: Props) {
+export default function SettingsMenu({ coachingMode, onCoachingModeChange, adminEnabled, onCaseAdded, onStartCase }: Props) {
   const [open, setOpen] = useState(false);
+  const [addingCase, setAddingCase] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const settingsId = useId();
@@ -42,14 +48,27 @@ export default function SettingsMenu({ coachingMode, onCoachingModeChange }: Pro
             <legend>Practice mode</legend>
             <label className="toggle">
               <input type="radio" name="practice-mode" checked={!coachingMode} onChange={() => onCoachingModeChange(false)} />
-              <span><strong>Immersive Mode</strong><span className="muted small">Consult without hints, scores, or a finish button.</span></span>
+              <span><strong>Immersive Mode</strong><span className="muted small">Take the history independently. Submit your diagnosis to see feedback.</span></span>
             </label>
             <label className="toggle">
               <input type="radio" name="practice-mode" checked={coachingMode} onChange={() => onCoachingModeChange(true)} />
               <span><strong>Coaching Mode</strong><span className="muted small">See feedback as you go, plus the full case and score.</span></span>
             </label>
           </fieldset>
+          {adminEnabled && (
+            <section className="settings-admin" aria-label="Admin">
+              <h3>Admin</h3>
+              <button type="button" className="ghost small-btn" onClick={() => { setOpen(false); setAddingCase(true); }}>
+                + Add case…
+              </button>
+              <span className="muted small">Upload a case YAML for this server run.</span>
+            </section>
+          )}
         </div>
+      )}
+      {addingCase && (
+        <AddCaseDialog onClose={() => setAddingCase(false)} onAdded={onCaseAdded}
+          onStartCase={(caseId) => { setAddingCase(false); onStartCase(caseId); }} />
       )}
     </div>
   );

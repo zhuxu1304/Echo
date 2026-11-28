@@ -5,11 +5,11 @@ interface Props {
   debrief: Debrief | null;
   error: string | null;
   onOpenFeedback: () => void;
-  onClose: () => void;
+  onReturnToStart: () => void;
 }
 
 /** Shown over the consultation room right after finishing: the short version of the debrief. */
-export default function DebriefCard({ debrief, error, onOpenFeedback, onClose }: Props) {
+export default function DebriefCard({ debrief, error, onOpenFeedback, onReturnToStart }: Props) {
   return (
     <div className="debrief-overlay" role="dialog" aria-modal="false" aria-labelledby="debrief-title">
       <div className="debrief-card">
@@ -37,7 +37,7 @@ export default function DebriefCard({ debrief, error, onOpenFeedback, onClose }:
         )}
         <div className="walkout-actions">
           <button type="button" className="primary" onClick={onOpenFeedback}>Read full feedback</button>
-          <button type="button" className="secondary" onClick={onClose}>Back to the room</button>
+          <button type="button" className="secondary" onClick={onReturnToStart}>Back to the start page</button>
         </div>
       </div>
     </div>

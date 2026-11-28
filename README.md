@@ -45,9 +45,20 @@ cd frontend && npm run typecheck
 
 To switch from DeepSeek to OpenAI, set `OPENAI_API_KEY` in `backend/.env`, change `LLM_MODE` to `openai`, and restart the backend.
 
-In **Immersive Mode**, the consultation shows the room, dialogue, and input controls without live coaching or manual completion. Returning to **Consultations** keeps the current attempt available to resume.
+In **Immersive Mode**, take the history and select **Give diagnosis** after a patient reply. Submitting your working diagnosis ends the attempt and opens feedback. Returning to **Consultations** during the interview keeps the current attempt available to resume.
 
 **Coaching Mode** shows live feedback, the score, and the case overview. The case overview and manual case/persona selection use the existing backend setting `DEV_MODE_ALLOWED=true` (the default). Set it to `false` on a shared server to disable those tools.
+
+### Adding a case (admin)
+
+With `DEV_MODE_ALLOWED=true`, **⚙ Settings → Admin → Add case…** opens an upload dialog.
+Download the template (a built-in case with instructions), edit it, and upload the `.yaml`.
+The server checks it against the case schema and the persona library and shows a summary.
+**Add case** puts it in the case list and the random draw until the server restarts;
+nothing is written to `backend/data/cases/`. To keep a case, copy the file there.
+
+`patient.avatar` (`peter`, `sophie` or `angela`) is optional. Without it, the patient
+gets a stock avatar from `patient.sex` and `patient.age`.
 
 ## Voice practice
 

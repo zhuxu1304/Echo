@@ -173,6 +173,8 @@ class SessionView(BaseModel):
     case_title: str
     patient_name: str
     patient_age: int
+    patient_sex: str
+    patient_avatar: str | None
     setting: str
     persona_id: str
     persona_label: str
@@ -212,6 +214,8 @@ def session_view(case: Case, s: SessionRecord, branches: tuple[BranchRecord, ...
         case_title=case.title,
         patient_name=case.patient.name,
         patient_age=case.patient.age,
+        patient_sex=case.patient.sex,
+        patient_avatar=case.patient.avatar,
         setting=case.patient.setting,
         persona_id=s.persona_id,
         persona_label=case.persona(s.persona_id).label,

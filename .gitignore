@@ -1,5 +1,7 @@
 # secrets
 .env
+.env.*
+!.env.example
 backend/.env
 
 # python
@@ -7,14 +9,36 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
+htmlcov/
 backend/var/
+
+# local data (consultation history database)
+*.db
+*.sqlite
+*.sqlite3
 
 # node
 node_modules/
 frontend/dist/
+*.tsbuildinfo
+
+# generated assets and avatar working files (Blender sources, previews)
+output/
+*.blend
+*.blend1
+
+# git worktrees
+.worktrees/
+
+# logs
+*.log
+npm-debug.log*
 
 # os / editor
 .DS_Store
 .idea/
+.vscode/
 /.claude/

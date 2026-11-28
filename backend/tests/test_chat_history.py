@@ -23,6 +23,28 @@ def test_empty_sessions_are_not_listed(client):
     assert history(client) == []
 
 
+def test_delete_consultation_removes_all_attempts_and_only_that_consultation(client):
+    target = start(client)
+    branch_id = target["branches"][0]["id"]
+    first = say(client, branch_id, "Hello, what brings you in today?")
+    fork = client.post(f"/api/sessions/{target['id']}/fork", json={"exchange_id": first["id"]})
+    assert fork.status_code == 201, fork.text
+    fork_id = fork.json()["id"]
+    last = say(client, fork_id, "When did the chest pain start?")
+    other = start(client)
+    say(client, other["branches"][0]["id"], "Hello, what brings you in today?")
+
+    endpoint = f"/api/sessions/{target['id']}"
+    assert client.delete(endpoint).status_code == 204
+    assert client.delete(endpoint).status_code == 204
+    assert client.get(endpoint).status_code == 404
+    assert [item["id"] for item in history(client)] == [other["id"]]
+    repo = client.app.state.container.repo
+    assert repo.list_branches(target["id"]) == ()
+    assert tuple(repo.iter_exchanges(target["id"])) == ()
+    assert {first["id"], last["id"]}.isdisjoint(record.id for record in repo.iter_exchanges())
+
+
 def test_open_consultation_can_be_continued(client):
     session = start(client)
     branch_id = session["branches"][0]["id"]
@@ -93,6 +115,23 @@ def test_most_recent_session_first_and_limit(client):
     assert history(client)[0]["id"] == older["id"]
 
 
+def test_new_fork_from_older_turn_is_resumed_and_reviewed(client):
+    session = start(client)
+    original = session["branches"][0]["id"]
+    first = say(client, original, "Hello")
+    say(client, original, "How long has this been going on?")
+    other = start(client)
+    say(client, other["branches"][0]["id"], "Hello")
+    fork = client.post(f"/api/sessions/{session['id']}/fork", json={"exchange_id": first["id"]}).json()["id"]
+    [latest] = history(client, limit=1)
+    assert (latest["id"], latest["resume_branch_id"]) == (session["id"], fork)
+
+    for bid, diagnosis in ((original, "Reflux"), (fork, "Stable angina")):
+        assert client.post(f"/api/branches/{bid}/finish", json={"diagnosis": diagnosis}).status_code == 200
+    [latest] = history(client, limit=1)
+    assert (latest["status"], latest["review_branch_id"], latest["diagnosis"]) == ("ended", fork, "Stable angina")
+
+
 def test_limit_is_validated(client):
     assert client.get("/api/sessions", params={"limit": 0}).status_code == 422
     assert client.get("/api/sessions", params={"limit": 500}).status_code == 422
@@ -138,6 +177,14 @@ def test_unheard_answer_is_still_open_but_not_a_fork_point():
     assert open_item.status == "open"
     finished = summarize(SESSION, ((_branch("b1", partial.id, finished=True), partial),))
     assert finished.retry_exchange_id == first.id
+
+
+def test_resume_an_unheard_walkout_to_play_the_parting_line():
+    left = make_exchange(playback="partial").model_copy(update={"walked_out": True})
+    branch = _branch("b1", left.id)
+    assert summarize(SESSION, ((branch, left),)).resume_branch_id == "b1"
+    heard = left.model_copy(update={"playback": "full"})
+    assert summarize(SESSION, ((branch, heard),)).status == "ended"
 
 
 def test_session_without_branches_is_rejected():

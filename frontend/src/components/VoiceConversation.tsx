@@ -3,6 +3,7 @@ import { api, errorText } from "../api";
 import type { PatientActivity } from "../avatar/activity";
 import type { ExchangeView } from "../types";
 import type { PatientAvatarHandle } from "./PatientAvatar";
+import type { AvatarModel } from "../avatar/models";
 import PatientCaption from "./PatientCaption";
 const PatientAvatar = lazy(() => import("./PatientAvatar"));
 
@@ -11,7 +12,7 @@ type SpokenReply = { exchange: ExchangeView; audio: HTMLAudioElement };
 
 interface Props {
   patientName: string;
-  caseId: string;
+  avatar: AvatarModel;
   immersive: boolean;
   replay: SpokenReply | null;
   pending: ExchangeView | null;
@@ -28,6 +29,7 @@ interface Props {
   finished: boolean;
   /** Covers the room regardless of state (e.g. the feedback summary after finishing). */
   overlay?: ReactNode;
+  onDiagnose?: () => void;
   onSend: (text: string, warmupId?: string | null) => Promise<ExchangeView | null>;
   onComplete: (id: string) => Promise<boolean>;
   onActiveChange: (active: boolean) => void;
@@ -48,7 +50,7 @@ const patientActivity: Record<Phase, PatientActivity | null> = {
   thinking: "thinking", preparing: "preparing", speaking: null,
 };
 
-export default function VoiceConversation({ patientName, caseId, immersive, replay: transcriptReplay, pending, revealedReply, textPending, composer, ended, endScreen, finished, overlay, onSend, onComplete, onActiveChange }: Props) {
+export default function VoiceConversation({ patientName, avatar: avatarModel, immersive, replay: transcriptReplay, pending, revealedReply, textPending, composer, ended, endScreen, finished, overlay, onDiagnose, onSend, onComplete, onActiveChange }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const phaseRef = useRef<Phase>("idle");
   const [error, setError] = useState("");
@@ -315,7 +317,7 @@ export default function VoiceConversation({ patientName, caseId, immersive, repl
       <div className="scene">
         <img className="scene-room" src="/assets/consultation-room.webp" alt="" decoding="async" fetchPriority="high" />
         <Suspense fallback={<div className="avatar-layer"><div className="avatar-loading">Preparing your patient…</div></div>}>
-          <PatientAvatar ref={avatar} caseId={caseId} emotion={shownReply?.emotion ?? null}
+          <PatientAvatar ref={avatar} model={avatarModel} emotion={shownReply?.emotion ?? null}
             reactionKey={reactionKey} leaving={leaving}
             audio={captionAudio} speechSource={voicePlayer ?? captionAudio}
             activity={finished || overlay ? null : patientActivity[displayPhase]} />
@@ -367,6 +369,9 @@ export default function VoiceConversation({ patientName, caseId, immersive, repl
           }}>Read reply</button>
         )}
         {phase !== "idle" && <button type="button" className="dock-stop" onClick={stop}>End voice</button>}
+        {onDiagnose && <button type="button" className="dock-start"
+          disabled={Boolean(overlay || textPending || replaying) || (phase !== "idle" && phase !== "ready")}
+          onClick={() => { if (active.current) stop(); onDiagnose(); }}>Give diagnosis</button>}
       </div>
       <div className="dock-text">{composer}</div>
       {(!immersive || hasPlaybackError) && <div className="dock-meta">

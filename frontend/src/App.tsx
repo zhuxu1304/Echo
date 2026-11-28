@@ -4,11 +4,14 @@ import SettingsMenu from "./components/SettingsMenu";
 import StartScreen from "./components/StartScreen";
 import Workspace from "./components/Workspace";
 import { useCoachingMode } from "./hooks/useCoachingMode";
-import type { SessionOverrides, SessionView } from "./types";
+import type { SessionOverrides, SessionSummary, SessionView } from "./types";
 
 export default function App() {
   const [coachingMode, setCoachingMode] = useCoachingMode();
   const [llmMode, setLlmMode] = useState<string>("");
+  const [adminEnabled, setAdminEnabled] = useState(false);
+  // Bumped when an admin adds a case, so case pickers fetch the list again.
+  const [casesRevision, setCasesRevision] = useState(0);
   const [session, setSession] = useState<SessionView | null>(null);
   const [branchId, setBranchId] = useState<string | undefined>(undefined);
   const [reviewing, setReviewing] = useState(false);
@@ -18,7 +21,10 @@ export default function App() {
   useEffect(() => {
     api
       .health()
-      .then((h) => setLlmMode(h.llm_mode))
+      .then((h) => {
+        setLlmMode(h.llm_mode);
+        setAdminEnabled(h.dev_mode_allowed === true);
+      })
       .catch((err) => setError(errorText(err)));
   }, []);
 
@@ -41,14 +47,18 @@ export default function App() {
     load(async () => ({ session: await api.createSession(overrides) }));
 
   /** Continue (or review) a consultation from the chat history. */
-  const open = (sessionId: string, resumeBranchId?: string) =>
-    load(async () => ({ session: await api.getSession(sessionId), branchId: resumeBranchId }), resumeBranchId === undefined);
+  const open = (item: SessionSummary) =>
+    load(async () => ({
+      session: await api.getSession(item.id),
+      branchId: item.resume_branch_id ?? item.review_branch_id,
+    }), item.status === "ended");
 
   /** An ended consultation: fork a new attempt from the given turn and open it. */
   const retry = (sessionId: string, exchangeId: string) =>
     load(async () => {
+      const session = await api.getSession(sessionId);
       const branch = await api.fork(sessionId, exchangeId);
-      return { session: await api.getSession(sessionId), branchId: branch.id };
+      return { session: { ...session, branches: [...session.branches, branch] }, branchId: branch.id };
     });
 
   const showCoaching = coachingMode || Boolean(session && reviewing);
@@ -69,14 +79,17 @@ export default function App() {
               Consultations
             </button>
           )}
-          <SettingsMenu coachingMode={showCoaching} onCoachingModeChange={(value) => { setReviewing(false); setCoachingMode(value); }} />
+          <SettingsMenu coachingMode={showCoaching} onCoachingModeChange={(value) => { setReviewing(false); setCoachingMode(value); }}
+            adminEnabled={adminEnabled} onCaseAdded={() => setCasesRevision((n) => n + 1)}
+            onStartCase={(caseId) => void start({ case_id: caseId })} />
         </div>
       </header>
       {error && <div className="banner error">{error}</div>}
       {session ? (
-        <Workspace key={`${session.id}:${branchId ?? ""}`} initial={session} initialBranchId={branchId} coachingMode={showCoaching} />
+        <Workspace key={`${session.id}:${branchId ?? ""}`} initial={session} initialBranchId={branchId}
+          coachingMode={showCoaching} onReviewChange={setReviewing} onReturnToStart={goHome} />
       ) : (
-        <StartScreen coachingMode={coachingMode} starting={starting} onStart={start} onOpen={open} onRetry={retry} />
+        <StartScreen casesRevision={casesRevision} coachingMode={coachingMode} starting={starting} onStart={start} onOpen={open} onRetry={retry} />
       )}
     </div>
   );

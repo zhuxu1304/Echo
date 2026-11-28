@@ -27,6 +27,7 @@ class SessionSummaryView(BaseModel):
     turns: int
     branch_count: int
     resume_branch_id: str | None
+    review_branch_id: str
     retry_exchange_id: str | None
     last_student_text: str | None
     diagnosis: str | None
@@ -49,6 +50,7 @@ def _view(c: AppContainer, summary: SessionSummary) -> SessionSummaryView | None
         turns=summary.turns,
         branch_count=summary.branch_count,
         resume_branch_id=summary.resume_branch_id,
+        review_branch_id=summary.review_branch_id,
         retry_exchange_id=summary.retry_exchange_id,
         last_student_text=summary.last_student_text,
         diagnosis=summary.diagnosis,
@@ -62,3 +64,9 @@ def list_sessions(
     """Consultations with at least one turn, most recently active first."""
     views = (_view(c, summarize(session, heads)) for session, heads in c.repo.recent_sessions(limit))
     return [v for v in views if v is not None]
+
+
+@history_router.delete("/sessions/{session_id}", status_code=204)
+def delete_session(session_id: str, c: AppContainer = Depends(get_container)) -> None:
+    """Delete a consultation and all its attempts. Safe to retry."""
+    c.repo.delete_session(session_id)

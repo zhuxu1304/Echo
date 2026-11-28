@@ -16,14 +16,22 @@ class CaseLoadError(Exception):
     """Raised when a case or persona file cannot be read or is invalid."""
 
 
+def _parse_mapping(text: str, source: str) -> dict[str, Any]:
+    try:
+        raw = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise CaseLoadError(f"Cannot parse {source}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise CaseLoadError(f"File {source} must contain a mapping at top level")
+    return raw
+
+
 def _read_mapping(path: Path) -> dict[str, Any]:
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
         raise CaseLoadError(f"Cannot read {path}: {exc}") from exc
-    if not isinstance(raw, dict):
-        raise CaseLoadError(f"File {path} must contain a mapping at top level")
-    return raw
+    return _parse_mapping(text, str(path))
 
 
 def load_persona_library(path: Path) -> tuple[Persona, ...]:
@@ -40,7 +48,7 @@ def load_persona_library(path: Path) -> tuple[Persona, ...]:
 
 
 def _merge_personas(
-    path: Path, raw_overrides: Any, library: tuple[Persona, ...]
+    path: Path | str, raw_overrides: Any, library: tuple[Persona, ...]
 ) -> list[dict[str, Any]]:
     overrides = raw_overrides or {}
     if not isinstance(overrides, dict):
@@ -56,16 +64,24 @@ def _merge_personas(
     return [apply_override(p, parsed.get(p.id)).model_dump() for p in library]
 
 
-def load_case(path: Path, library: tuple[Persona, ...]) -> Case:
-    raw = _read_mapping(path)
+def _case_from_mapping(raw: dict[str, Any], source: str, library: tuple[Persona, ...]) -> Case:
     if "personas" in raw:
-        raise CaseLoadError(f"{path}: define personas in the library, use persona_overrides here")
+        raise CaseLoadError(f"{source}: define personas in the library, use persona_overrides here")
     data = {k: v for k, v in raw.items() if k != "persona_overrides"}
-    data["personas"] = _merge_personas(path, raw.get("persona_overrides"), library)
+    data["personas"] = _merge_personas(source, raw.get("persona_overrides"), library)
     try:
         return Case.model_validate(data)
     except ValidationError as exc:
-        raise CaseLoadError(f"Case file {path} is invalid:\n{exc}") from exc
+        raise CaseLoadError(f"Case file {source} is invalid:\n{exc}") from exc
+
+
+def load_case(path: Path, library: tuple[Persona, ...]) -> Case:
+    return _case_from_mapping(_read_mapping(path), str(path), library)
+
+
+def parse_case_text(text: str, library: tuple[Persona, ...], source: str = "upload") -> Case:
+    """Validate case YAML that is not on disk (an admin upload)."""
+    return _case_from_mapping(_parse_mapping(text, source), source, library)
 
 
 def load_cases(directory: Path, persona_file: Path) -> dict[str, Case]:

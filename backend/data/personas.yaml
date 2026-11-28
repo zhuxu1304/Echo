@@ -20,6 +20,7 @@ personas:
       - "Gives exact facts only when asked specifically, sometimes with a reluctant pause ('...well')."
     deflection: "Brushes it off with a dry joke or 'it's nothing, doc' — never denies the fact, just avoids it."
     vague_reply: "Nothing special."
+    walkout_line: "Right. I think I've had enough of this, doc. I'll see myself out."
     initial_trust: [48, 55]
     initial_rapport: [45, 60]
     trust_threshold: 62
@@ -28,6 +29,7 @@ personas:
     signal_weights:
       empathy: [8, 5]
       judgemental: [-6, -6]
+      inappropriate: [-12, -15]  # thick-skinned, but not indifferent
 
   - id: anxious
     label: "Anxious and talkative"
@@ -40,6 +42,7 @@ personas:
       - "Gives exact numbers when asked, often with an anxious comment."
     deflection: "Gets flustered and changes the subject to their worries, without denying the fact."
     vague_reply: "Oh, um, just the usual stuff, I think? Nothing out of the ordinary."
+    walkout_line: "I... I'm sorry, I can't do this. I came here for help, not to feel like this. I'm going."
     initial_trust: [60, 72]
     initial_rapport: [55, 70]
     trust_threshold: 55
@@ -48,6 +51,7 @@ personas:
       empathy: [8, 10]
       dismissive: [-12, -12]
       repeat: [-1, -2]
+      inappropriate: [-15, -25]
 
   - id: skeptic
     label: "Sceptical of doctors"
@@ -59,6 +63,7 @@ personas:
       - "Never rude, but dry and a little suspicious in tone."
     deflection: "Asks why that matters before answering, without denying anything."
     vague_reply: "Nothing worth talking about. Why?"
+    walkout_line: "This is exactly why I don't trust doctors. We're done here."
     initial_trust: [32, 42]
     initial_rapport: [35, 50]
     trust_threshold: 55
@@ -69,6 +74,7 @@ personas:
       introduction: [5, 4]
       jargon: [-8, -5]
       leading: [-6, -4]
+      inappropriate: [-20, -20]
 
   - id: embarrassed
     label: "Embarrassed and hesitant"
@@ -80,6 +86,7 @@ personas:
       - "Avoids eye contact in words: 'I know it sounds silly, but...'."
     deflection: "Goes quiet and mumbles that it's a bit embarrassing, without denying anything."
     vague_reply: "Um... nothing much, really."
+    walkout_line: "I knew coming here was a mistake. I'm sorry, I have to go."
     initial_trust: [45, 55]
     initial_rapport: [50, 62]
     trust_threshold: 58
@@ -88,6 +95,7 @@ personas:
     signal_weights:
       judgemental: [-15, -12]
       empathy: [8, 8]
+      inappropriate: [-20, -25]
       explanation: [5, 3]
 
   - id: impatient
@@ -100,6 +108,7 @@ personas:
       - "Appreciates a doctor who summarises and gets to the point."
     deflection: "Says it's not relevant and asks to move on, without denying anything."
     vague_reply: "The usual. Can we move on?"
+    walkout_line: "I don't have time for this. I'm leaving."
     initial_trust: [48, 58]
     initial_rapport: [40, 55]
     trust_threshold: 58
@@ -108,6 +117,7 @@ personas:
     signal_weights:
       repeat: [-6, -10]
       open_question: [1, -1]
+      irrelevant: [0, -3]  # wasting their time costs a little rapport
       stacked: [0, 0]
       summary: [5, 3]
       introduction: [2, 1]

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.case.models import Case, Level
+from app.engine.emotion import Emotion, patient_emotion
 from app.engine.types import Attempt, ExchangeRecord
 from app.storage.repository import BranchRecord, SessionRecord
 
@@ -135,6 +136,9 @@ class ExchangeView(BaseModel):
     student_text: str
     patient_text: str
     playback: str
+    walked_out: bool
+    # How the patient feels after this turn (drives avatar face and voice tone).
+    emotion: Emotion
     debug: ExchangeDebug
 
 
@@ -143,6 +147,7 @@ class BranchView(BaseModel):
     name: str
     forked_from_exchange_id: str | None
     head_exchange_id: str | None
+    finished: bool = False
 
 
 class BranchDetail(BranchView):
@@ -184,6 +189,7 @@ def branch_view(b: BranchRecord) -> BranchView:
         name=b.name,
         forked_from_exchange_id=b.forked_from_exchange_id,
         head_exchange_id=b.head_exchange_id,
+        finished=b.finished,
     )
 
 
@@ -250,6 +256,8 @@ def exchange_view(case: Case, persona_id: str, ex: ExchangeRecord, turn_number: 
         student_text=ex.student_text,
         patient_text=ex.patient_text,
         playback=ex.playback,
+        walked_out=ex.walked_out,
+        emotion=exchange_emotion(persona_id, ex),
         debug=ExchangeDebug(
             relationship=RelationshipView(**ex.relationship.model_dump()) if ex.relationship else None,
             usage=[UsageView(**u.model_dump()) for u in ex.usage],
@@ -267,3 +275,10 @@ def exchange_view(case: Case, persona_id: str, ex: ExchangeRecord, turn_number: 
             timings_ms=dict(ex.timings_ms),
         ),
     )
+
+
+def exchange_emotion(persona_id: str, ex: ExchangeRecord) -> Emotion:
+    rel = ex.relationship
+    if rel is None:
+        return Emotion(mood="neutral")
+    return patient_emotion(persona_id, rel.trust_after, rel.rapport_after, rel, ex.walked_out)

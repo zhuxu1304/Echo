@@ -28,6 +28,8 @@ SIGNALS: tuple[str, ...] = (
     "leading",
     "stacked",
     "dismissive",
+    "inappropriate",  # sexual, insulting, harassing or abusive remarks
+    "irrelevant",  # off-topic or absurd remarks unrelated to the consultation
     "repeat",  # computed by the program: re-asking something already answered
 )
 
@@ -43,6 +45,8 @@ BASE_SIGNAL_WEIGHTS: dict[str, tuple[int, int]] = {
     "leading": (-3, -2),
     "stacked": (-2, -3),
     "dismissive": (-8, -6),
+    "inappropriate": (-15, -20),
+    "irrelevant": (0, 0),  # neutral: the patient is puzzled, the relationship does not move
     "repeat": (-2, -4),
 }
 
@@ -77,6 +81,8 @@ class Persona(_Frozen):
     style: tuple[str, ...]
     deflection: str
     vague_reply: str = "Nothing special, really."
+    # Spoken when trust/rapport fall below the walk-out threshold (ends the consultation).
+    walkout_line: str = "I'm sorry, I don't think this is helping. I'd like to leave now."
     # Relationship traits (0-100 scale).
     initial_trust: tuple[int, int] = (50, 60)
     initial_rapport: tuple[int, int] = (50, 60)

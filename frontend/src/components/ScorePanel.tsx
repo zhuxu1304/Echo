@@ -46,6 +46,12 @@ export default function ScorePanel({ branchId, headId, onJump }: Props) {
         </div>
       </div>
 
+      <p className="guide small">
+        <strong>How this is scored:</strong> history (max {card.history_max}) counts the case facts the patient actually told you,
+        weighted by how important they are. Communication (max {card.communication_max}) rewards good technique and deducts
+        points for habits that make patients close up. Click a turn to see it in the transcript with the coach's notes.
+      </p>
+
       <h3>Communication, turn by turn</h3>
       {card.items.length === 0 ? (
         <p className="muted small">No communication behaviours detected yet.</p>
@@ -58,6 +64,7 @@ export default function ScorePanel({ branchId, headId, onJump }: Props) {
                 {i.label}{" "}
                 <button className="link" onClick={() => onJump(i.exchange_id)}>turn {i.turn_number}</button>
                 <span className="small muted"> — "{i.student_text}"</span>
+                {i.tip && <span className="score-tip">Next time: {i.tip}</span>}
               </span>
             </li>
           ))}
@@ -67,6 +74,7 @@ export default function ScorePanel({ branchId, headId, onJump }: Props) {
       {card.missed_key_areas.length > 0 && (
         <>
           <h3>Key areas not covered</h3>
+          <p className="small muted">These hold information that matters for the diagnosis. The Feedback tab suggests how to ask.</p>
           <ul className="followups">
             {card.missed_key_areas.map((m) => <li key={m.topic_label}>{m.topic_label}</li>)}
           </ul>

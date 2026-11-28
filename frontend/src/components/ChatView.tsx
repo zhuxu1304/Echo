@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { BranchDetail, ExchangeView } from "../types";
+import type { TurnCoaching } from "../feedback/types";
+import TurnCoach from "../feedback/TurnCoach";
 import { api } from "../api";
 import VoiceRecorder from "./VoiceRecorder";
 import VoicePlayback from "./VoicePlayback";
@@ -15,11 +17,15 @@ interface Props {
   onReveal: (exchangeId: string) => Promise<boolean>;
   onPlayback: (id: string, playing: boolean, element?: HTMLAudioElement) => void;
   disabled?: boolean;
+  /** The consultation dock owns input now; the transcript can render without its own composer. */
+  showComposer?: boolean;
+  /** Coach's notes per turn; only passed once results may be shown. */
+  coaching?: TurnCoaching[];
 }
 
 const MAX_LENGTH = 1000;
 
-export default function ChatView({ branch, devMode, pendingText, selectedId, onSelect, onFork, onSend, onReveal, onPlayback, disabled = false }: Props) {
+export default function ChatView({ branch, devMode, pendingText, selectedId, onSelect, onFork, onSend, onReveal, onPlayback, disabled = false, showComposer = true, coaching }: Props) {
   const [draft, setDraft] = useState("");
   const [voiceAvailable, setVoiceAvailable] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -59,7 +65,7 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
       <div className="chat-list" ref={listRef}>
         {count === 0 && !pendingText && (
           <p className="empty-hint">
-            Introduce yourself and start the consultation, e.g. "Hello, I'm Dr Lee. What brings you in today?"
+            The transcript appears here. Introduce yourself to start, e.g. "Hello, I'm Dr Lee. What brings you in today?"
           </p>
         )}
         {branch.exchanges.map((ex) => (
@@ -75,6 +81,7 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
             onReveal={() => onReveal(ex.id)}
             disabled={disabled}
             onPlayback={onPlayback}
+            coaching={coaching?.find((c) => c.exchange_id === ex.id)}
           />
         ))}
         {pendingText && (
@@ -84,7 +91,7 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
           </>
         )}
       </div>
-      <form className="composer" onSubmit={submit}>
+      {showComposer && <form className="composer" onSubmit={submit}>
         <textarea
           value={draft}
           maxLength={MAX_LENGTH}
@@ -101,7 +108,7 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
         {voiceAvailable && <small className="muted">Record, review the transcript, then send. Patient voices are AI-generated.</small>}
         {!voiceAvailable && <small className="muted">Voice is unavailable. Configure OPENAI_API_KEY on the server to enable it.</small>}
         {draft.length > MAX_LENGTH && <small className="warn-text">Please shorten the transcript to {MAX_LENGTH} characters.</small>}
-      </form>
+      </form>}
     </>
   );
 }
@@ -117,9 +124,10 @@ interface BlockProps {
   onReveal: () => Promise<boolean>;
   disabled: boolean;
   onPlayback: (id: string, playing: boolean, element?: HTMLAudioElement) => void;
+  coaching?: TurnCoaching;
 }
 
-function ExchangeBlock({ exchange, devMode, voiceAvailable, selected, isForkPoint, onSelect, onFork, onReveal, disabled, onPlayback }: BlockProps) {
+function ExchangeBlock({ exchange, devMode, voiceAvailable, selected, isForkPoint, onSelect, onFork, onReveal, disabled, onPlayback, coaching }: BlockProps) {
   const newFacts = exchange.debug.said.length;
   return (
     <div className={selected ? "exchange selected" : "exchange"}>
@@ -130,6 +138,7 @@ function ExchangeBlock({ exchange, devMode, voiceAvailable, selected, isForkPoin
         {voiceAvailable && exchange.playback === "full" && <VoicePlayback exchangeId={exchange.id} disabled={disabled} onPlayback={onPlayback} />}
         <div className="bubble-meta">
           {exchange.playback === "partial" && <span className="badge warn">partially played</span>}
+          {exchange.walked_out && <span className="badge warn">patient left</span>}
           {devMode && exchange.debug.fallback_used && <span className="badge warn">safe fallback</span>}
           {devMode && newFacts > 0 && <span className="badge ok">+{newFacts} fact{newFacts > 1 ? "s" : ""}</span>}
           {devMode && (
@@ -137,13 +146,14 @@ function ExchangeBlock({ exchange, devMode, voiceAvailable, selected, isForkPoin
               Why?
             </button>
           )}
-          {exchange.playback === "full" && (
+          {exchange.playback === "full" && !exchange.walked_out && (
             <button className="link fork" disabled={disabled} onClick={(e) => { e.stopPropagation(); onFork(); }}>
               ↩ Try a different question
             </button>
           )}
         </div>
       </div>
+      {coaching && <TurnCoach coaching={coaching} defaultOpen={selected} />}
       {isForkPoint && <div className="fork-divider">⑂ This branch continues from here</div>}
     </div>
   );

@@ -13,6 +13,7 @@ export interface SessionController {
   sendVoice: (text: string) => Promise<ExchangeView | null>;
   completePlayback: (exchangeId: string) => Promise<boolean>;
   fork: (exchangeId: string) => Promise<void>;
+  finish: () => Promise<boolean>;
   clearError: () => void;
 }
 
@@ -81,6 +82,19 @@ export function useSession(initial: SessionView): SessionController {
     }
   }, []);
 
+  const finish = useCallback(async (): Promise<boolean> => {
+    setError(null);
+    try {
+      const done = await api.finishBranch(activeBranchId);
+      setBranch((prev) => (prev && prev.id === done.id ? { ...prev, finished: done.finished } : prev));
+      await refreshSession().catch(() => undefined);
+      return true;
+    } catch (err) {
+      setError(errorText(err));
+      return false;
+    }
+  }, [activeBranchId, refreshSession]);
+
   const fork = useCallback(
     async (exchangeId: string) => {
       setError(null);
@@ -106,6 +120,7 @@ export function useSession(initial: SessionView): SessionController {
     sendVoice,
     completePlayback,
     fork,
+    finish,
     clearError: () => setError(null),
   };
 }

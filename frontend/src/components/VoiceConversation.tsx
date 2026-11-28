@@ -1,25 +1,38 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { api, errorText } from "../api";
 import type { ExchangeView } from "../types";
 import type { PatientAvatarHandle } from "./PatientAvatar";
+import PatientCaption from "./PatientCaption";
 const PatientAvatar = lazy(() => import("./PatientAvatar"));
 
 type Phase = "idle" | "connecting" | "ready" | "recording" | "transcribing" | "thinking" | "preparing" | "speaking";
 
 interface Props {
   patientName: string;
-  patientAge: number;
   caseId: string;
-  personaId: string;
-  trust: number;
-  rapport: number;
   replaying: boolean;
   replayAudio: HTMLAudioElement | null;
   pending: ExchangeView | null;
+  /** Exchange shown as subtitles: the replayed one, otherwise the latest. */
+  captionExchange: ExchangeView | null;
+  /** A typed question that is being answered right now. */
+  textPending: string | null;
+  /** Text input rendered inside the dock next to the microphone. */
+  composer: ReactNode;
+  /** The patient walked out on this branch: voice ends and `endScreen` covers the room. */
+  ended: boolean;
+  endScreen: ReactNode;
+  /** The student finished this attempt: no more questions (retry by forking). */
+  finished: boolean;
+  /** Covers the room regardless of state (e.g. the feedback summary after finishing). */
+  overlay?: ReactNode;
   onSend: (text: string) => Promise<ExchangeView | null>;
   onComplete: (id: string) => Promise<boolean>;
   onActiveChange: (active: boolean) => void;
 }
+
+/** Time to read the parting line before the patient walks out. */
+const DEPART_DELAY_MS = 3500;
 
 const phaseLabel: Record<Phase, string> = {
   idle: "Ready when you are", connecting: "Connecting microphone", ready: "Your turn to speak", recording: "Listening to you",
@@ -27,11 +40,12 @@ const phaseLabel: Record<Phase, string> = {
   preparing: "Preparing the response", speaking: "Patient is speaking",
 };
 
-export default function VoiceConversation({ patientName, patientAge, caseId, personaId, trust, rapport, replaying, replayAudio, pending, onSend, onComplete, onActiveChange }: Props) {
+export default function VoiceConversation({ patientName, caseId, replaying, replayAudio, pending, captionExchange, textPending, composer, ended, endScreen, finished, overlay, onSend, onComplete, onActiveChange }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const phaseRef = useRef<Phase>("idle");
   const [error, setError] = useState("");
   const [playingAudio, setPlayingAudio] = useState<HTMLAudioElement | null>(null);
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
   const [available, setAvailable] = useState<boolean | null>(null);
   const avatar = useRef<PatientAvatarHandle>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -90,6 +104,7 @@ export default function VoiceConversation({ patientName, patientAge, caseId, per
         player.onerror = () => reject(new Error("The patient audio could not be played."));
         cancelAudio.current = () => { player.pause(); reject(new Error("Playback stopped.")); };
         setPhaseSafe("speaking");
+        if (mounted.current) setSpeakingText(exchange.patient_text);
         void player.play().then(() => { if (mounted.current) setPlayingAudio(player); }).catch(() => reject(new Error("Playback was blocked. Press Listen again to retry.")));
       });
       if (!active.current || run !== turnId.current) return;
@@ -98,7 +113,7 @@ export default function VoiceConversation({ patientName, patientAge, caseId, per
       if (active.current && run === turnId.current) setPhaseSafe("ready");
     } finally {
       cancelAudio.current = null;
-      if (mounted.current) setPlayingAudio(null);
+      if (mounted.current) { setPlayingAudio(null); setSpeakingText(null); }
       audio.current = null;
       if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
       audioUrl.current = null;
@@ -188,6 +203,21 @@ export default function VoiceConversation({ patientName, patientAge, caseId, per
     if (event.key === " " || event.key === "Enter") { event.preventDefault(); endRecording(); }
   };
 
+  // The patient stands up and leaves once the last line has been heard (or read).
+  const busySpeaking = phase === "speaking" || phase === "preparing" || phase === "thinking" || replaying;
+  const [departed, setDeparted] = useState(ended);
+  useEffect(() => {
+    if (!ended) { setDeparted(false); return; }
+    if (busySpeaking) return;
+    const leave = setTimeout(() => setDeparted(true), DEPART_DELAY_MS);
+    return () => clearTimeout(leave);
+  }, [ended, busySpeaking]);
+
+  // After the walk-out line has been heard there is nobody left to talk to.
+  useEffect(() => {
+    if ((ended || finished) && phase === "ready") stop();
+  }, [ended, finished, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const replay = () => {
     if (!pending || !active.current || phaseRef.current !== "ready") return;
     void avatar.current?.activateAudio().catch(() => {});
@@ -196,37 +226,72 @@ export default function VoiceConversation({ patientName, patientAge, caseId, per
     void playResponse(pending, run).catch((err) => handleFailure(err, run));
   };
 
-  const displayPhase = replaying && phase === "idle" ? "speaking" : phase;
-  return <section className={`voice-stage phase-${displayPhase}`} aria-label="Voice conversation">
-    <div className="voice-stage-inner">
-      <div className="voice-eyebrow"><span className="voice-dot" /> VIRTUAL CONSULTATION <span className="voice-eyebrow-divider">/</span> PATIENT ROOM</div>
-      <Suspense fallback={<div className="patient-portrait"><div className="patient-loading">Preparing your patient…</div></div>}>
-        <PatientAvatar ref={avatar} caseId={caseId} personaId={personaId} trust={trust} rapport={rapport}
-          audio={playingAudio ?? replayAudio} listening={phase === "recording"} />
-      </Suspense>
-      <div className="patient-nameplate"><h2>{patientName}</h2><span className="patient-age">{patientAge} years old</span></div>
-      <div className="voice-status" role="status" aria-live="polite"><span className="voice-status-dot" />{phaseLabel[displayPhase]}</div>
-      <p className="voice-instructions">
-        {replaying && phase === "idle" ? "Listening to a previous response." : pending ? "The last response has not been fully played. Listen again or read it under Conversation." :
-          phase === "idle" ? "Start the conversation, then hold the microphone while you speak." :
-          phase === "ready" ? "Hold the microphone to speak. Release it to hear your patient." :
-          phase === "recording" ? "Release the button when you finish speaking." : "One moment, please."}
-      </p>
-      {error && <p className="voice-error" role="alert">{error}</p>}
-      {available === false && <p className="voice-error">Voice requires OPENAI_API_KEY on the server.</p>}
-      <div className="voice-actions">
-        {phase === "idle" ? <button className="voice-start" disabled={available !== true || replaying} onClick={() => void start()}>Start voice conversation <span aria-hidden="true">↗</span></button> : <>
-          {pending && phase === "ready" ? <button className="voice-start" onClick={replay}>Listen again</button> :
-            <button className="voice-talk" aria-label="Hold to talk" disabled={phase !== "ready" && phase !== "recording"}
-              onPointerDown={pointerDown} onPointerUp={endRecording} onPointerCancel={endRecording}
-              onKeyDown={keyDown} onKeyUp={keyUp} onBlur={endRecording}>
-              <svg width="27" height="27" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
-            </button>}
-          <button className="voice-stop" onClick={stop}>End voice</button>
-        </>}
+  const displayPhase: Phase = replaying && phase === "idle" ? "speaking" : textPending && phase === "idle" ? "thinking" : phase;
+  const studentLine = textPending ?? (phase === "thinking" || phase === "preparing" ? captionExchange?.student_text ?? null : null);
+  const patientLine = speakingText ?? (captionExchange?.playback === "full" && !textPending ? captionExchange.patient_text : null);
+  const captionAudio = playingAudio ?? replayAudio;
+  const leaving = departed;
+  const hint = error || (finished && !ended ? "Consultation finished. Retry from any turn in the transcript." :
+    ended ? `${patientName} has left the consultation.` : available === false ? "Voice needs OPENAI_API_KEY on the server; typing still works." :
+    replaying && phase === "idle" ? "Replaying an earlier answer." :
+    pending ? "The last answer was not fully played. Listen again, or read it in the transcript." :
+    phase === "idle" ? "Type a question, or start voice and hold the microphone while you speak." :
+    phase === "ready" ? "Hold the microphone (or Space) while you speak; release to send." :
+    phase === "recording" ? "Release to send your question." : phaseLabel[displayPhase] + "…");
+
+  return <section className={`consult-stage phase-${displayPhase}`} aria-label="Consultation room">
+    <div className="stage-viewport">
+      <div className="scene">
+        <img className="scene-room" src="/assets/consultation-room.png" alt="" decoding="async" fetchPriority="high" />
+        <Suspense fallback={<div className="avatar-layer"><div className="avatar-loading">Preparing your patient…</div></div>}>
+          <PatientAvatar ref={avatar} caseId={caseId} emotion={captionExchange?.emotion ?? null}
+            reactionKey={captionExchange?.id ?? null} leaving={leaving}
+            audio={captionAudio} listening={phase === "recording"} />
+        </Suspense>
+        <div className="scene-status" role="status" aria-live="polite">
+          <span className="voice-status-dot" aria-hidden="true" />
+          <span className="visually-hidden">{patientName}: </span>{phaseLabel[displayPhase]}
+        </div>
+        {(studentLine || patientLine) && !leaving && (
+          <div className="scene-captions">
+            {studentLine && <p className="caption-student"><span>You</span>{studentLine}</p>}
+            {patientLine && <PatientCaption text={patientLine} audio={captionAudio} />}
+          </div>
+        )}
+        {overlay ?? (leaving && endScreen)}
       </div>
-      {phase !== "idle" && !pending && <span className="voice-hold-label">{phase === "recording" ? "RELEASE TO SEND" : "HOLD TO TALK"}</span>}
-      <p className="voice-disclosure">Patient voice is AI-generated · Audio is not saved</p>
+    </div>
+
+    <div className="dock">
+      <div className="dock-voice">
+        {phase === "idle" ? (
+          <button type="button" className="dock-start" disabled={available !== true || replaying || ended || finished || Boolean(textPending)}
+            title={available === false ? "Voice is unavailable on this server" : undefined} onClick={() => void start()}>
+            <MicIcon /> Start voice
+          </button>
+        ) : pending && phase === "ready" ? (
+          <button type="button" className="dock-start" onClick={replay}>Listen again</button>
+        ) : (
+          <button type="button" className="dock-talk" aria-label={phase === "recording" ? "Release to send" : "Hold to talk"}
+            disabled={phase !== "ready" && phase !== "recording"}
+            onPointerDown={pointerDown} onPointerUp={endRecording} onPointerCancel={endRecording}
+            onKeyDown={keyDown} onKeyUp={keyUp} onBlur={endRecording}>
+            <MicIcon />
+          </button>
+        )}
+        {phase !== "idle" && <button type="button" className="dock-stop" onClick={stop}>End voice</button>}
+      </div>
+      <div className="dock-text">{composer}</div>
+      <p className={error ? "dock-hint dock-error" : "dock-hint"} role={error ? "alert" : undefined}>
+        {hint}<span className="dock-disclosure"> · Patient voice is AI-generated; audio is not saved.</span>
+      </p>
     </div>
   </section>;
+}
+
+function MicIcon() {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="9" y="2" width="6" height="13" rx="3" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>;
 }

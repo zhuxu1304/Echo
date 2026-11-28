@@ -1,0 +1,72 @@
+/* Teaching feedback: debrief summary card, Feedback tab, per-turn coach notes. */
+
+/* ---- coach note (shared) ---- */
+.coach-note { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .55rem; padding: .7rem .75rem; border-radius: 12px; background: #f7f8f4; border: 1px solid var(--border); }
+.coach-note + .coach-note { margin-top: .5rem; }
+.coach-icon { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: .8rem; font-weight: 700; color: #fff; }
+.coach-strength .coach-icon { background: #3f8f74; }
+.coach-improve .coach-icon { background: #c0763a; }
+.coach-info .coach-icon { background: #6f86a8; font-style: italic; }
+.coach-strength { background: #f1f8f3; border-color: #d5e9dc; }
+.coach-improve { background: #fdf6ee; border-color: #f0dcc4; }
+.coach-title { font-weight: 600; font-size: .86rem; color: var(--text); }
+.coach-turns { margin-inline-start: .45rem; font-size: .76rem; font-weight: 500; }
+.coach-quote { display: block; margin: .25rem 0 0; color: var(--muted); font-size: .78rem; font-style: italic; }
+.coach-detail, .coach-tip, .coach-example { margin: .3rem 0 0; font-size: .8rem; line-height: 1.45; }
+.coach-detail { color: #4c5b56; }
+.coach-tip strong { color: #9a5a22; }
+.coach-example { padding: .35rem .55rem; border-radius: 8px; background: rgb(255 255 255 / .8); color: #2f4940; }
+.coach-example span { margin-inline-end: .35rem; font-weight: 700; color: var(--accent); }
+
+/* ---- Feedback tab ---- */
+.feedback { display: flex; flex-direction: column; gap: 1.1rem; }
+.feedback-hero { padding: 1rem 1.1rem; border-radius: 14px; background: linear-gradient(135deg, #eef6f1, #f8f5ec); border: 1px solid #dfeae2; }
+.feedback-hero.outcome-walked_out { background: linear-gradient(135deg, #fbefeb, #f8f5ec); border-color: #f0d6cd; }
+.feedback-hero h3 { margin: .2rem 0 .45rem; font: 500 1.15rem/1.3 Georgia, serif; color: #2f4940; }
+.feedback-hero p { margin: 0; font-size: .86rem; line-height: 1.5; color: #4c5b56; }
+.feedback-grade { font-size: .72rem !important; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent) !important; }
+.feedback-section h3 { margin: 0 0 .55rem; font-size: .9rem; }
+.next-steps { margin: 0; padding-inline-start: 1.2rem; font-size: .86rem; line-height: 1.5; }
+.next-steps li + li { margin-top: .3rem; }
+.arc-line { margin: 0 0 .5rem; font-size: .84rem; }
+.topic-hints { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .45rem; }
+.topic-hint { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .5rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 10px; }
+.topic-hint.key { border-color: #f0dcc4; background: #fffaf3; }
+.topic-hint p { grid-column: 1 / -1; margin: 0; color: #4c5b56; }
+.topic-hint .badge { margin-inline-start: .35rem; }
+.topic-status { align-self: start; font-size: .7rem; font-weight: 600; padding: .1rem .45rem; border-radius: 999px; background: #eef1ec; color: var(--muted); white-space: nowrap; }
+.topic-status.status-asked_not_disclosed { background: #fdf0e3; color: #9a5a22; }
+.topic-status.status-asked_broadly { background: #eef3fb; color: #456189; }
+.teaching { padding: .7rem .9rem; border: 1px dashed var(--border); border-radius: 12px; font-size: .84rem; line-height: 1.5; }
+.teaching summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.teaching h4 { margin: .7rem 0 .3rem; font-size: .82rem; }
+.teaching ul { margin: 0; padding-inline-start: 1.1rem; color: #4c5b56; }
+
+/* ---- guidance boxes in Score / History ---- */
+.guide { padding: .6rem .75rem; border-radius: 10px; background: #f3f6f2; color: #4c5b56; line-height: 1.5; }
+.score-tip { display: block; margin-top: .15rem; font-size: .76rem; color: #9a5a22; }
+.missing-hint { display: block; margin-inline-start: 1rem; font-size: .74rem; color: #93a19b; }
+
+/* ---- per-turn coach notes in the transcript ---- */
+.turn-coach { margin: .35rem 0 .2rem; padding: .4rem .6rem; border-radius: 10px; background: #f6f7f3; border-inline-start: 3px solid #c9d3cd; }
+.turn-coach.tone-up { border-inline-start-color: #3f8f74; }
+.turn-coach.tone-down { border-inline-start-color: #c0763a; }
+.turn-coach summary { display: flex; align-items: center; gap: .6rem; cursor: pointer; font-size: .76rem; }
+.turn-coach summary > span:first-child { font-weight: 700; color: var(--accent); }
+.turn-delta { color: #4c5b56; font-variant-numeric: tabular-nums; }
+.turn-coach[open] summary { margin-bottom: .45rem; }
+.turn-coach .coach-note { padding: .5rem .6rem; }
+
+/* ---- debrief summary over the room ---- */
+.debrief-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(30 36 33 / .42); backdrop-filter: blur(2px); animation: walkout-in .35s ease-out both; z-index: 2; }
+.debrief-card { width: min(36rem, 100%); max-height: 100%; overflow-y: auto; padding: 1.3rem 1.5rem; border-radius: 16px; background: rgb(255 254 250 / .97); box-shadow: 0 18px 50px rgb(20 30 25 / .25); }
+.debrief-kicker { color: var(--accent) !important; }
+.debrief-card h2 { margin: 0 0 .5rem; font: 500 1.3rem/1.25 Georgia, serif; color: #2f4940; }
+.debrief-summary { margin: 0 0 1rem; color: #4c5b56; font-size: .88rem; line-height: 1.5; }
+.debrief-columns { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin-bottom: 1.1rem; }
+.debrief-columns h3 { margin: 0 0 .35rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+.debrief-columns div:first-child h3 { color: #3f8f74; }
+.debrief-columns div:last-child h3 { color: #b0662c; }
+.debrief-columns ul { margin: 0; padding-inline-start: 1rem; font-size: .84rem; line-height: 1.45; }
+.debrief-card .walkout-actions { justify-content: flex-start; }
+@media (max-width: 560px) { .debrief-columns { grid-template-columns: 1fr; } }

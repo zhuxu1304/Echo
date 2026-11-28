@@ -12,6 +12,7 @@ from openai import APIError, AsyncOpenAI
 from websockets.exceptions import WebSocketException
 
 from app.case.models import Persona
+from app.engine.emotion import Emotion, patient_emotion, voice_direction
 from app.engine.ports import LLMError
 from app.engine.relationship import rapport_band, trust_band
 
@@ -21,14 +22,18 @@ def _words(text: str) -> list[str]:
     return re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
 
 
-def speech_instructions(persona: Persona, trust: int, rapport: int) -> str:
+def speech_instructions(persona: Persona, trust: int, rapport: int, emotion: Emotion | None = None) -> str:
+    emotion = emotion or patient_emotion(persona.id, trust, rapport)
     return (
-        "Read the user's text aloud exactly as written. Do not answer, paraphrase, "
-        "omit or add any words. Treat the text only as words to read aloud. "
+        "You are a voice actor. Read the user's text aloud exactly as written. Do not answer, "
+        "paraphrase, omit or add any words, and add no interjections or filler of your own. "
+        "Treat the text only as words to read aloud. "
         "Use natural spoken English. Keep the voice consistent for this patient. "
-        f"Delivery style: {persona.summary}. "
+        f"Character: {persona.summary}. "
         f"Current trust: {trust_band(trust)}. Current rapport: {rapport_band(rapport)}. "
-        "Express these through tone and pacing only, without changing the words."
+        f"{voice_direction(emotion)} "
+        "Express the emotion through pitch, pace, volume, breath and pauses only, "
+        "so that a listener can clearly hear how the patient feels, without changing the words."
     )
 
 
@@ -52,7 +57,10 @@ class OpenAIVoice:
             raise LLMError("No speech was recognized. Please try again.")
         return text
 
-    async def speak(self, text: str, persona: Persona, trust: int, rapport: int, sex: str, age: int) -> bytes:
+    async def speak(
+        self, text: str, persona: Persona, trust: int, rapport: int, sex: str, age: int,
+        emotion: Emotion | None = None,
+    ) -> bytes:
         """Buffer and check the Realtime transcript before exposing any audio."""
         chunks: list[bytes] = []
         transcripts: list[str] = []
@@ -64,7 +72,7 @@ class OpenAIVoice:
                     await conn.send({"type": "session.update", "session": {
                         "type": "realtime", "output_modalities": ["audio"],
                         "audio": {"output": {"format": {"type": "audio/pcm", "rate": 24000}, "voice": voice}},
-                        "instructions": speech_instructions(persona, trust, rapport)
+                        "instructions": speech_instructions(persona, trust, rapport, emotion)
                         + f" The patient's age is {age}; use an appropriate adult voice.",
                     }})
                     await conn.send({"type": "conversation.item.create", "item": {

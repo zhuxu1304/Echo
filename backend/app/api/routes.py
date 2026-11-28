@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.analysis.compare import Comparison, compare_branches
+from app.analysis.debrief import Debrief, build_debrief
 from app.analysis.history import StructuredHistory, structured_history
+from app.analysis.score_tree import ScoreTree, build_score_tree
 from app.analysis.scoring import ScoreCard, score_branch
 from app.api import schemas
 from app.case.models import Case
@@ -118,7 +120,11 @@ async def post_message(
         session = c.repo.get_session(branch.session_id)
         case = c.case(session.case_id)
         persona = case.persona(session.persona_id)
+        if branch.finished:
+            raise HTTPException(status.HTTP_409_CONFLICT, "This consultation is finished. Retry from an earlier turn.")
         path = c.repo.get_path(branch.head_exchange_id)
+        if path and path[-1].walked_out:
+            raise HTTPException(status.HTTP_409_CONFLICT, "The patient has left. Retry from an earlier turn.")
         if path and path[-1].playback != "full":
             raise HTTPException(status.HTTP_409_CONFLICT, "Finish listening to or reveal the previous answer first")
         outcome = await run_turn(
@@ -127,6 +133,13 @@ async def post_message(
         record = c.repo.append_exchange(branch, body.text, outcome, depth=len(path),
                                         playback="partial" if body.await_playback else "full")
     return schemas.exchange_view(case, session.persona_id, record, len(path) + 1)
+
+
+@router.post("/branches/{branch_id}/finish", response_model=schemas.BranchView)
+async def finish(branch_id: str, c: AppContainer = Depends(get_container)) -> schemas.BranchView:
+    """End this attempt: results unlock and the branch takes no more questions."""
+    async with c.lock_for(branch_id):  # never in the middle of a turn
+        return schemas.branch_view(c.repo.finish_branch(branch_id))
 
 
 @router.post(
@@ -162,12 +175,33 @@ def compare(
     )
 
 
+@router.get("/sessions/{session_id}/score-tree", response_model=ScoreTree)
+def score_tree(session_id: str, c: AppContainer = Depends(get_container)) -> ScoreTree:
+    """Per-turn score history of every branch; the original branch is the official attempt."""
+    session = c.repo.get_session(session_id)
+    branches = [
+        (b.id, b.name, b.forked_from_exchange_id, c.repo.get_path(b.head_exchange_id))
+        for b in c.repo.list_branches(session_id)
+    ]
+    return build_score_tree(c.case(session.case_id), session.initial, branches)
+
+
 @router.get("/branches/{branch_id}/score", response_model=ScoreCard)
 def score(branch_id: str, c: AppContainer = Depends(get_container)) -> ScoreCard:
     branch = c.repo.get_branch(branch_id)
     session = c.repo.get_session(branch.session_id)
     path = c.repo.get_path(branch.head_exchange_id)
     return score_branch(c.case(session.case_id), path, session.initial)
+
+
+@router.get("/branches/{branch_id}/debrief", response_model=Debrief)
+def debrief(branch_id: str, c: AppContainer = Depends(get_container)) -> Debrief:
+    """Teaching feedback: strengths, improvements with tips, open topics, per-turn notes."""
+    branch = c.repo.get_branch(branch_id)
+    session = c.repo.get_session(branch.session_id)
+    case = c.case(session.case_id)
+    path = c.repo.get_path(branch.head_exchange_id)
+    return build_debrief(case, case.persona(session.persona_id), path, session.initial)
 
 
 @router.get("/branches/{branch_id}/history", response_model=StructuredHistory)

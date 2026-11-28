@@ -66,5 +66,6 @@ async def speech(exchange_id: str, c: AppContainer = Depends(require_voice)) -> 
     state = build_state(c.repo.get_path(exchange.id), session.initial)
     assert c.voice is not None
     audio = await c.voice.speak(exchange.patient_text, case.persona(session.persona_id),
-                                state.trust, state.rapport, case.patient.sex, case.patient.age)
+                                state.trust, state.rapport, case.patient.sex, case.patient.age,
+                                emotion=schemas.exchange_emotion(session.persona_id, exchange))
     return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})

@@ -22,6 +22,7 @@ class BranchState:
     trust: int = 50
     rapport: int = 50
     signal_counts: dict[str, int] = field(default_factory=dict)
+    turns: int = 0  # exchanges already on this path
 
     @property
     def empathy_shown(self) -> bool:
@@ -54,6 +55,7 @@ def build_state(
         trust=trust,
         rapport=rapport,
         signal_counts=dict(counts),
+        turns=len(path),
     )
 
 

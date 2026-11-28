@@ -1,6 +1,6 @@
 import pytest
 
-from app.engine.question_form import is_open_question
+from app.engine.question_form import is_leading, is_open_question, question_form
 
 
 @pytest.mark.parametrize(
@@ -34,3 +34,36 @@ def test_open(utterance):
 )
 def test_closed_or_not_a_question(utterance):
     assert not is_open_question(utterance)
+
+
+@pytest.mark.parametrize(
+    "utterance, form",
+    [
+        ("How long has this been going on?", "focused"),
+        ("How many cigarettes a day?", "focused"),
+        ("What is the name of your tablet?", "focused"),
+        ("When did it start?", "focused"),
+        ("What's been going on?", "open"),
+        ("How would you describe it?", "open"),
+        ("How are you feeling?", "open"),
+        ("Do you smoke?", "closed"),
+        ("Thanks for coming in.", "none"),
+        ("When did it start? Tell me about it.", "open"),
+    ],
+)
+def test_question_form(utterance, form):
+    assert question_form(utterance) == form
+
+
+@pytest.mark.parametrize(
+    "utterance, leading",
+    [
+        ("You don't smoke, do you?", True),
+        ("It's worse at night, isn't it?", True),
+        ("I assume you take your tablets every day.", True),
+        ("Have you had any thrush?", False),
+        ("I know this can feel awkward. Do you drink alcohol?", False),
+    ],
+)
+def test_leading(utterance, leading):
+    assert is_leading(utterance) is leading

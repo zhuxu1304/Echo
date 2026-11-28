@@ -9,6 +9,7 @@ summary: >
   phonophobia, no aura and no red flags. On a combined oral contraceptive.
 working_diagnosis: "Migraine without aura (ICHD-3 1.1), episodic"
 
+presenting_group: headache  # open follow-ups target the chief complaint
 evidence:
   - >
     ICHD-3 1.1 Migraine without aura: (A) at least 5 attacks fulfilling B-D;

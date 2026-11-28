@@ -65,6 +65,16 @@ export interface ExchangeDebug {
   timings_ms: Record<string, number>;
 }
 
+export type PatientMood = "warm" | "neutral" | "uneasy" | "guarded" | "irritated" | "hurt" | "leaving";
+export type PatientReaction = "pleased" | "relieved" | "confused" | "annoyed" | "offended" | "puzzled";
+
+/** How the patient feels after a turn; drives the avatar's face and the voice tone. */
+export interface PatientEmotion {
+  mood: PatientMood;
+  reaction: PatientReaction | null;
+  intensity: number;
+}
+
 export interface ExchangeView {
   id: string;
   parent_id: string | null;
@@ -73,6 +83,8 @@ export interface ExchangeView {
   student_text: string;
   patient_text: string;
   playback: "full" | "partial";
+  walked_out: boolean;
+  emotion: PatientEmotion;
   debug: ExchangeDebug;
 }
 
@@ -81,6 +93,8 @@ export interface BranchView {
   name: string;
   forked_from_exchange_id: string | null;
   head_exchange_id: string | null;
+  /** The student ended this attempt: results are unlocked and no more questions are accepted. */
+  finished: boolean;
 }
 
 export interface BranchDetail extends BranchView {
@@ -117,6 +131,8 @@ export interface MissingTopic {
   topic_id: string;
   label: string;
   status: MissingStatus;
+  /** What this part of the history covers: a hint for what to ask. */
+  description: string;
 }
 
 export interface GroupSummary {
@@ -190,6 +206,8 @@ export interface ScoreItem {
   exchange_id: string;
   turn_number: number;
   student_text: string;
+  /** What to do instead (only for behaviours that cost points). */
+  tip: string;
 }
 
 export interface ScoreCard {
@@ -293,4 +311,33 @@ export interface UsageSummary {
   cost_usd: number;
   cost_complete: boolean;
   by_model: ModelUsage[];
+}
+
+export interface TurnScore {
+  exchange_id: string;
+  turn: number;
+  student_text: string;
+  total: number;
+  history_points: number;
+  communication_points: number;
+  delta: number;
+  trust: number;
+  rapport: number;
+  signals: string[];
+  gained: string[];
+}
+
+export interface BranchTimeline {
+  branch_id: string;
+  name: string;
+  is_original: boolean;
+  fork_turn: number;
+  points: TurnScore[];
+  final_total: number;
+}
+
+export interface ScoreTree {
+  original_branch_id: string;
+  initial_total: number;
+  branches: BranchTimeline[];
 }

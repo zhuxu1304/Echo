@@ -43,6 +43,12 @@ export default function HistoryPanel({ branchId, headId, onJump }: Props) {
         Confirmed <strong>{history.confirmed_count}</strong> of {history.total_count} case facts on this branch.
         Built only from what the patient actually said.
       </p>
+      <p className="guide small">
+        <strong>How to read this:</strong> ✓ items are what you found out, as you would write them in the notes.
+        ○ items are still open. <em>Not asked</em> means the topic never came up. <em>Asked broadly</em> means you need a
+        specific follow-up question. <em>Didn't open up</em> means the patient did not trust you enough yet: show empathy or
+        explain why you are asking, then ask again.
+      </p>
       {history.sections.map((section) => (
         <section key={section.name}>
           <h3>{section.name}</h3>
@@ -90,6 +96,7 @@ function GroupBlock({ group, onJump }: { group: GroupSummary; onJump: (id: strin
           {group.missing.map((m) => (
             <div key={m.topic_id} className={`missing-item status-${m.status}`}>
               ○ {m.label}: <span className="muted">{STATUS_TEXT[m.status]}</span>
+              {m.description && <span className="missing-hint">About: {m.description}</span>}
             </div>
           ))}
         </div>

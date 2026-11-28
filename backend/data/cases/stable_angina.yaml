@@ -11,6 +11,7 @@ summary: >
   history of premature coronary disease.
 working_diagnosis: "Typical (stable) angina pectoris — suspected chronic coronary syndrome"
 
+presenting_group: pain  # open follow-ups target the chief complaint
 evidence:
   - >
     Typical angina = all three of: (1) constricting retrosternal discomfort,

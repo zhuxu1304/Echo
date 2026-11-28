@@ -7,8 +7,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.case.models import Case, Persona
-from app.engine.disclosure import decide
+from app.engine.disclosure import decide, recap_only
+from app.engine.emotion import walks_out
 from app.engine.ports import Classifier, GenerationContext, Generator, Verifier
+from app.engine.question_form import is_confirmation_only
 from app.engine.relationship import turn_signals, update_relationship
 from app.engine.state import DEFAULT_INITIAL, build_state, recent_history
 from app.engine.types import Attempt, CallUsage, ExchangeRecord, TurnOutcome, Verification
@@ -57,7 +59,26 @@ async def run_turn(
         persona, turn_signals(case, classification, state, utterance), state
     )
     disclosure = decide(case, persona, classification, state, trust=relationship.trust_after)
+    if "summary" in relationship.signals and is_confirmation_only(utterance):
+        disclosure = recap_only(disclosure)
     timings["disclose"] = _ms(t)
+
+    usage: list[CallUsage] = [classification.usage] if classification.usage else []
+    if walks_out(relationship):
+        # Game over: the patient leaves with a fixed line and reveals nothing more.
+        timings["total"] = _ms(started)
+        return TurnOutcome(
+            patient_text=persona.walkout_line,
+            classification=classification,
+            disclosure=disclosure.model_copy(update={"allowed_new": ()}),
+            said_fact_ids=(),
+            attempts=(),
+            fallback_used=False,
+            timings_ms=timings,
+            relationship=relationship,
+            usage=tuple(usage),
+            walked_out=True,
+        )
 
     ctx = GenerationContext(
         case=case,
@@ -72,8 +93,8 @@ async def run_turn(
         deferred=tuple(case.fact(i) for i in disclosure.deferred),
         trust=relationship.trust_after,
         rapport=relationship.rapport_after,
+        signals=relationship.signals,
     )
-    usage: list[CallUsage] = [classification.usage] if classification.usage else []
     attempts = await _generate_with_checks(ctx, components, config, timings, usage)
     accepted = next((a for a in attempts if a.accepted), None)
     timings["total"] = _ms(started)

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useReplayAudio } from "../hooks/useReplayAudio";
 import { useSession } from "../hooks/useSession";
-import type { BranchDetail, SessionView } from "../types";
+import type { ExchangeView, SessionView } from "../types";
 import BranchTabs from "./BranchTabs";
 import ChatView from "./ChatView";
 import ComparePanel from "./ComparePanel";
@@ -8,78 +9,112 @@ import DebugPanel from "./DebugPanel";
 import GodViewPanel from "./GodViewPanel";
 import HistoryPanel from "./HistoryPanel";
 import Meter from "./Meter";
+import NotesTabs, { panelId, tabId } from "./NotesTabs";
 import ScorePanel from "./ScorePanel";
+import ScoreTreePanel from "./ScoreTreePanel";
+import TextComposer from "./TextComposer";
 import VoiceConversation from "./VoiceConversation";
+import DebriefCard from "../feedback/DebriefCard";
+import FeedbackPanel from "../feedback/FeedbackPanel";
+import { useDebrief } from "../feedback/useDebrief";
 
-type Tab = "conversation" | "god" | "debug" | "score" | "history" | "compare";
+type Tab = "transcript" | "feedback" | "god" | "debug" | "score" | "history" | "compare";
 
 const TAB_LABELS: Record<Tab, string> = {
-  conversation: "Conversation",
+  transcript: "Transcript",
+  feedback: "Feedback",
   god: "God view",
-  debug: "Why this answer",
+  debug: "Why?",
   score: "Score",
-  history: "Structured history",
-  compare: "Compare branches",
+  history: "History",
+  compare: "Compare",
 };
+const DEV_TABS: readonly Tab[] = ["transcript", "feedback", "god", "debug", "score", "history", "compare"];
+const STUDENT_TABS: readonly Tab[] = ["transcript", "feedback", "score", "history", "compare"];
+/** Tabs that would spoil blind practice: hidden until the student finishes. */
+const RESULT_TABS: readonly Tab[] = ["feedback", "score", "history"];
 
 interface Props {
   initial: SessionView;
   devMode: boolean;
 }
 
-function currentMood(session: SessionView, branch: BranchDetail | null): [number, number] {
-  const last = [...(branch?.exchanges ?? [])].reverse().find((e) => e.debug.relationship);
-  const rel = last?.debug.relationship;
+function moodAt(session: SessionView, exchanges: ExchangeView[]): [number, number] {
+  const rel = [...exchanges].reverse().find((e) => e.debug.relationship)?.debug.relationship;
   return rel ? [rel.trust_after, rel.rapport_after] : [session.initial_trust, session.initial_rapport];
 }
 
 export default function Workspace({ initial, devMode }: Props) {
   const ctrl = useSession(initial);
-  const tabs: Tab[] = devMode ? ["conversation", "god", "debug", "score", "history", "compare"] : ["conversation", "score", "history", "compare"];
-  const [tab, setTab] = useState<Tab>(tabs[0]);
+  const replay = useReplayAudio();
+  const tabs = devMode ? DEV_TABS : STUDENT_TABS;
+  const [tab, setTab] = useState<Tab>("transcript");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [finished, setFinished] = useState<ReadonlySet<string>>(new Set());
+  const [pendingJump, setPendingJump] = useState<{ branchId: string; exchangeId: string } | null>(null);
   const [voiceActive, setVoiceActive] = useState(false);
-  const [replayExchangeId, setReplayExchangeId] = useState<string | null>(null);
-  const [replayAudio, setReplayAudio] = useState<HTMLAudioElement | null>(null);
-  const replayAudioRef = useRef<HTMLAudioElement | null>(null);
-  const replayIdRef = useRef<string | null>(null);
+  const [showDebrief, setShowDebrief] = useState(false);
 
   const branch = ctrl.branch && ctrl.branch.id === ctrl.activeBranchId ? ctrl.branch : null;
-  const isFinished = finished.has(ctrl.activeBranchId);
+  const isFinished = branch?.finished ?? false;
   const canSeeResults = devMode || isFinished;
+  const lastExchange = branch?.exchanges.at(-1) ?? null;
+  const unplayed = lastExchange?.playback === "partial" ? lastExchange : null;
+  const replayExchange = branch?.exchanges.find((ex) => ex.id === replay.exchangeId) ?? null;
+  const busy = voiceActive || Boolean(ctrl.pendingText);
+  const walkedOut = lastExchange?.walked_out ? lastExchange : null;
+  const feedback = useDebrief(branch?.id ?? null, branch?.head_exchange_id ?? null, canSeeResults && Boolean(branch?.exchanges.length));
+  const coaching = canSeeResults ? feedback.debrief?.turns : undefined;
 
   useEffect(() => {
-    if (!tabs.includes(tab)) setTab(tabs[0]);
+    if (!tabs.includes(tab)) setTab("transcript");
   }, [devMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Follow the newest answer, unless a jump from the score tree asked for a specific turn.
   useEffect(() => {
+    if (branch && pendingJump && pendingJump.branchId === branch.id) {
+      setSelectedId(pendingJump.exchangeId);
+      setPendingJump(null);
+      return;
+    }
     setSelectedId(branch?.head_exchange_id ?? null);
-  }, [branch?.id, branch?.head_exchange_id]);
+  }, [branch?.id, branch?.head_exchange_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const finish = () => {
-    setFinished((prev) => new Set([...prev, ctrl.activeBranchId]));
-    setTab("score");
+  const jumpTo = (branchId: string, exchangeId: string) => {
+    if (branchId === ctrl.activeBranchId) {
+      setSelectedId(exchangeId);
+      return;
+    }
+    setPendingJump({ branchId, exchangeId });
+    ctrl.selectBranch(branchId);
   };
 
+  const finish = async () => {
+    if (!(await ctrl.finish())) return;
+    setTab("feedback");
+    setShowDebrief(true);
+  };
+
+  // A debrief belongs to one branch; switching branches closes it.
+  useEffect(() => setShowDebrief(false), [ctrl.activeBranchId]);
+
   const selected = branch?.exchanges.find((e) => e.id === selectedId) ?? null;
-  const [trust, rapport] = currentMood(ctrl.session, branch);
-  const replayIndex = branch?.exchanges.findIndex((ex) => ex.id === replayExchangeId) ?? -1;
-  const replayRelationship = replayIndex >= 0 ? branch?.exchanges.slice(0, replayIndex + 1).reverse().find((ex) => ex.debug.relationship)?.debug.relationship : null;
-  const avatarTrust = replayIndex >= 0 ? (replayRelationship?.trust_after ?? ctrl.session.initial_trust) : trust;
-  const avatarRapport = replayIndex >= 0 ? (replayRelationship?.rapport_after ?? ctrl.session.initial_rapport) : rapport;
+  const showScores = (branchId: string) => devMode || ctrl.session.branches.some((b) => b.id === branchId && b.finished);
+  const treeKey = ctrl.session.branches.map((b) => `${b.id}:${b.head_exchange_id}`).join("|");
+  const [trust, rapport] = moodAt(ctrl.session, branch?.exchanges ?? []);
+  const panelKey = `${branch?.id}:${branch?.exchanges.at(-1)?.playback}`;
   const s = ctrl.session;
 
   return (
     <main className="workspace">
-      <section className="chat-column">
-        <div className="chat-header">
-          <div>
-            <strong>{s.patient_name}</strong>, {s.patient_age}
-            <span className="muted"> · {s.setting}</span>
-            {devMode && <span className="dev-tag"> {s.case_title} · {s.persona_label}</span>}
+      <section className="consult" aria-label="Consultation">
+        <header className="consult-bar">
+          <div className="consult-patient">
+            <strong>{s.patient_name}</strong>
+            <span className="muted">{s.patient_age} · {s.setting}</span>
+            {devMode && <span className="dev-tag">{s.case_title} · {s.persona_label}</span>}
           </div>
-          <div className="chat-header-right">
+          <BranchTabs branches={s.branches} activeId={ctrl.activeBranchId} onSelect={ctrl.selectBranch} disabled={busy} />
+          <div className="consult-actions">
             {devMode && (
               <div className="header-meters">
                 <Meter label="Trust" value={trust} />
@@ -87,85 +122,110 @@ export default function Workspace({ initial, devMode }: Props) {
               </div>
             )}
             {!devMode && !isFinished && (branch?.exchanges.length ?? 0) > 0 && (
-              <button className="primary small-btn" disabled={voiceActive} onClick={finish}>Finish consultation</button>
+              <button className="primary small-btn" disabled={busy} onClick={() => void finish()}>Finish consultation</button>
             )}
           </div>
-        </div>
-        <BranchTabs branches={s.branches} activeId={ctrl.activeBranchId} onSelect={ctrl.selectBranch} disabled={voiceActive || Boolean(ctrl.pendingText)} />
+        </header>
         {ctrl.error && (
           <div className="banner error" onClick={ctrl.clearError}>
             {ctrl.error} <span className="small">(click to dismiss)</span>
           </div>
         )}
-        {branch && <VoiceConversation key={branch.id} patientName={s.patient_name} patientAge={s.patient_age}
-          caseId={s.case_id} personaId={s.persona_id} trust={avatarTrust} rapport={avatarRapport} replaying={replayIndex >= 0} replayAudio={replayAudio}
-          pending={branch.exchanges.at(-1)?.playback === "partial" ? branch.exchanges.at(-1)! : null}
-          onSend={ctrl.sendVoice} onComplete={ctrl.completePlayback} onActiveChange={setVoiceActive} />}
-      </section>
-      <aside className="side-column">
-        <div className="review-heading"><div><span className="review-eyebrow">YOUR WORKSPACE</span><h2>Consultation notes</h2></div><span className="review-icon" aria-hidden="true">✳</span></div>
-        <nav className="tabs" aria-label="Consultation workspace">
-          {tabs.map((t) => (
-            <button key={t} className={tab === t ? "active" : ""} aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}>
-              {TAB_LABELS[t]}
-            </button>
-          ))}
-        </nav>
-        <div className="transcript-content" hidden={tab !== "conversation"}>
-          <div className="transcript-bar"><strong>Conversation transcript</strong><span className="muted">{branch?.exchanges.length ?? 0} turns</span></div>
-          <ChatView
-          key={ctrl.activeBranchId}
-          branch={branch}
-          devMode={devMode}
-          pendingText={ctrl.pendingText}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onFork={ctrl.fork}
-          onSend={ctrl.send}
-          onReveal={ctrl.completePlayback}
-          onPlayback={(id, playing, element) => {
-            if (playing && element) {
-              if (replayAudioRef.current && replayAudioRef.current !== element) replayAudioRef.current.pause();
-              replayAudioRef.current = element;
-              replayIdRef.current = id;
-              setReplayAudio(element);
-              setReplayExchangeId(id);
-            } else {
-              setReplayExchangeId((previous) => previous === id ? null : previous);
-              if (replayIdRef.current === id && (!element || replayAudioRef.current === element)) {
-                replayIdRef.current = null;
-                replayAudioRef.current = null;
-                setReplayAudio(null);
-              }
+        {branch && (
+          <VoiceConversation
+            key={branch.id}
+            patientName={s.patient_name}
+            caseId={s.case_id}
+            replaying={replayExchange !== null}
+            replayAudio={replay.audio}
+            pending={unplayed}
+            captionExchange={replayExchange ?? lastExchange}
+            textPending={ctrl.pendingText}
+            onSend={ctrl.sendVoice}
+            onComplete={ctrl.completePlayback}
+            onActiveChange={setVoiceActive}
+            ended={walkedOut !== null}
+            finished={isFinished}
+            overlay={showDebrief && isFinished ? (
+              <DebriefCard debrief={feedback.debrief} error={feedback.error}
+                onOpenFeedback={() => { setTab("feedback"); setShowDebrief(false); }}
+                onClose={() => setShowDebrief(false)} />
+            ) : null}
+            endScreen={walkedOut && (
+              <WalkOutScreen patientName={s.patient_name} retryTurn={walkedOut.parent_id ? walkedOut.turn_number - 1 : null}
+                finished={isFinished} disabled={busy}
+                onRetry={() => walkedOut.parent_id && void ctrl.fork(walkedOut.parent_id)} onResults={() => void finish()} />
+            )}
+            composer={
+              <TextComposer
+                disabled={voiceActive || unplayed !== null || walkedOut !== null || isFinished}
+                disabledHint={isFinished ? "Consultation finished. Use “Try a different question” in the transcript to retry from any turn." :
+                  walkedOut ? `${s.patient_name} has left the consultation` : voiceActive ? "End voice to type instead" : "Listen to the last answer first"}
+                pendingText={ctrl.pendingText}
+                onSend={ctrl.send}
+              />
             }
-          }}
-          disabled={voiceActive}
+          />
+        )}
+      </section>
+
+      <aside className="notes" aria-label="Consultation notes">
+        <NotesTabs tabs={tabs} labels={TAB_LABELS} active={tab} label="Consultation notes" onChange={setTab} />
+        <div className="notes-panel transcript-panel" role="tabpanel" id={panelId("transcript")}
+          aria-labelledby={tabId("transcript")} hidden={tab !== "transcript"}>
+          <ChatView
+            key={ctrl.activeBranchId}
+            branch={branch}
+            devMode={devMode}
+            pendingText={ctrl.pendingText}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onFork={ctrl.fork}
+            onSend={ctrl.send}
+            onReveal={ctrl.completePlayback}
+            onPlayback={replay.onPlayback}
+            disabled={voiceActive}
+            showComposer={false}
+            coaching={coaching}
           />
         </div>
-        {tab !== "conversation" && <div className="panel">
-          {tab === "god" && branch && (
-            <GodViewPanel key={`${branch.id}:${branch.exchanges.at(-1)?.playback}`} sessionId={s.id} branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
-          )}
-          {tab === "debug" && <DebugPanel exchange={selected} />}
-          {(tab === "score" || tab === "history") && !canSeeResults && (
-            <LockedResults hasTurns={(branch?.exchanges.length ?? 0) > 0} onFinish={finish} disabled={voiceActive} />
-          )}
-          {tab === "score" && canSeeResults && branch && (
-            <ScorePanel key={`${branch.id}:${branch.exchanges.at(-1)?.playback}`} branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
-          )}
-          {tab === "history" && canSeeResults && branch && (
-            <HistoryPanel key={`${branch.id}:${branch.exchanges.at(-1)?.playback}`} branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
-          )}
-          {tab === "compare" && (
-            <ComparePanel
-              key={`${branch?.id}:${branch?.exchanges.at(-1)?.playback}`}
-              sessionId={s.id}
-              branches={s.branches}
-              activeBranchId={ctrl.activeBranchId}
-              showScores={(id) => devMode || finished.has(id)}
-            />
-          )}
-        </div>}
+        {tab !== "transcript" && (
+          <div className="notes-panel" role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)}>
+            <div className="panel">
+              {tab === "god" && branch && (
+                <GodViewPanel key={panelKey} sessionId={s.id} branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
+              )}
+              {tab === "debug" && <DebugPanel exchange={selected} />}
+              {tab === "feedback" && canSeeResults && (
+                <FeedbackPanel debrief={feedback.debrief} error={feedback.error}
+                  onJump={(id) => { setSelectedId(id); setTab("transcript"); }} />
+              )}
+              {RESULT_TABS.includes(tab) && !canSeeResults && (
+                <LockedResults hasTurns={(branch?.exchanges.length ?? 0) > 0} onFinish={() => void finish()} disabled={busy} />
+              )}
+              {tab === "score" && canSeeResults && branch && (
+                <>
+                  <ScorePanel key={panelKey} branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
+                  <ScoreTreePanel sessionId={s.id} refreshKey={treeKey} activeBranchId={ctrl.activeBranchId}
+                    showScores={showScores} onJump={jumpTo} />
+                </>
+              )}
+              {tab === "history" && canSeeResults && branch && (
+                <HistoryPanel key={panelKey} branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
+              )}
+              {tab === "compare" && (
+                <>
+                  {s.branches.length > 1 && (
+                    <ScoreTreePanel sessionId={s.id} refreshKey={treeKey} activeBranchId={ctrl.activeBranchId}
+                      showScores={showScores} onJump={jumpTo} />
+                  )}
+                  <ComparePanel key={panelKey} sessionId={s.id} branches={s.branches}
+                    activeBranchId={ctrl.activeBranchId} showScores={showScores} />
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </aside>
     </main>
   );
@@ -180,6 +240,37 @@ function LockedResults({ hasTurns, onFinish, disabled }: { hasTurns: boolean; on
       ) : (
         <p className="muted small">Start by greeting the patient.</p>
       )}
+    </div>
+  );
+}
+
+interface WalkOutProps {
+  patientName: string;
+  /** Turn to retry from (the one before the walk-out), or null if it happened on the first turn. */
+  retryTurn: number | null;
+  finished: boolean;
+  disabled: boolean;
+  onRetry: () => void;
+  onResults: () => void;
+}
+
+/** Game over: the patient left the room. Retry from the turn before, or review the attempt. */
+function WalkOutScreen({ patientName, retryTurn, finished, disabled, onRetry, onResults }: WalkOutProps) {
+  return (
+    <div className="walkout" role="alertdialog" aria-labelledby="walkout-title" aria-describedby="walkout-text">
+      <div className="walkout-card">
+        <p className="walkout-kicker">Consultation ended</p>
+        <h2 id="walkout-title">{patientName} walked out</h2>
+        <p id="walkout-text">Trust and rapport fell too low, so the patient left before the history was complete.</p>
+        <div className="walkout-actions">
+          {retryTurn !== null && (
+            <button type="button" className="primary" disabled={disabled} onClick={onRetry}>
+              Try again from turn {retryTurn}
+            </button>
+          )}
+          {!finished && <button type="button" className="secondary" disabled={disabled} onClick={onResults}>See results</button>}
+        </div>
+      </div>
     </div>
   );
 }

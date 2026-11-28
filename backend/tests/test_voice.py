@@ -17,8 +17,9 @@ class FakeVoice:
         self.calls.append((audio, filename, content_type))
         return "How are you?"
 
-    async def speak(self, text, persona, trust, rapport, sex, age):
+    async def speak(self, text, persona, trust, rapport, sex, age, emotion=None):
         self.calls.append((text, persona.id, trust, rapport, sex, age))
+        self.emotions = [*getattr(self, "emotions", []), emotion]
         return b"wav"
 
 

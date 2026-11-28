@@ -8,6 +8,8 @@ declare module "@met4citizen/talkinghead" {
     setMood(mood: string): void;
     setFixedValue(name: string, value: number | null, ms?: number): void;
     lookAtCamera(ms?: number): void;
+    playGesture(name: string, dur?: number, mirror?: boolean, ms?: number): void;
+    speakWithHands(delay?: number, prob?: number): void;
     dispose(): void;
   }
 }

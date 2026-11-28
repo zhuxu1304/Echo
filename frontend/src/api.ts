@@ -7,11 +7,13 @@ import type {
   ExchangeView,
   GodView,
   ScoreCard,
+  ScoreTree,
   SessionOverrides,
   SessionView,
   StructuredHistory,
   UsageSummary,
 } from "./types";
+import type { Debrief } from "./feedback/types";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -67,6 +69,7 @@ export const api = {
     post<ExchangeView>(`/api/branches/${branchId}/messages`, { text, await_playback: awaitPlayback }),
   completePlayback: (exchangeId: string) =>
     post<ExchangeView>(`/api/voice/exchanges/${exchangeId}/complete`, {}),
+  finishBranch: (branchId: string) => post<BranchView>(`/api/branches/${branchId}/finish`, {}),
   fork: (sessionId: string, exchangeId: string) =>
     post<BranchView>(`/api/sessions/${sessionId}/fork`, { exchange_id: exchangeId }),
   compare: (sessionId: string, a: string, b: string) =>
@@ -75,7 +78,9 @@ export const api = {
     ),
   history: (branchId: string, reveal: boolean) =>
     request<StructuredHistory>(`/api/branches/${branchId}/history?reveal=${reveal}`),
+  debrief: (branchId: string) => request<Debrief>(`/api/branches/${branchId}/debrief`),
   score: (branchId: string) => request<ScoreCard>(`/api/branches/${branchId}/score`),
+  scoreTree: (sessionId: string) => request<ScoreTree>(`/api/sessions/${sessionId}/score-tree`),
   devOptions: () => request<DevOptions>("/api/dev/options"),
   godView: (branchId: string) => request<GodView>(`/api/dev/branches/${branchId}/god`),
   usage: (sessionId?: string) =>

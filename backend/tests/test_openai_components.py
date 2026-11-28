@@ -116,7 +116,7 @@ async def test_generator_prompt_contains_only_permitted_facts(case, downplayer):
 
 async def test_generator_rejects_empty_reply(case, downplayer):
     llm, _ = fake_llm({"reply": "  ", "used_fact_ids": []})
-    with pytest.raises(LLMError, match="empty reply"):
+    with pytest.raises(LLMError, match="empty or non-string reply"):
         await OpenAIGenerator(llm, "m").generate(context(case, downplayer), None)
 
 

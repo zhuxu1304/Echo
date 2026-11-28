@@ -46,7 +46,13 @@ _SIGNAL_PATTERNS: dict[str, tuple[str, ...]] = {
     "judgemental": ("you should have", "why didn't you", "that's stupid", "irresponsible", "your own fault"),
     "leading": ("do you?", "don't you?", "isn't it?", "i assume", "surely"),
     "dismissive": ("it's nothing", "don't worry about it", "you're overreacting", "calm down"),
+    "inappropriate": ("suck my", "fuck", "shut up", "idiot", "bitch", "sexy", "your vagina"),
+    "irrelevant": ("your money", "give me money", "bitcoin", "lottery"),
 }
+
+
+def _jargon_terms(text: str) -> tuple[str, ...]:
+    return tuple(t for t in _SIGNAL_PATTERNS["jargon"] if t in text)
 
 
 def _signals(text: str, raw: str) -> tuple[str, ...]:
@@ -95,6 +101,7 @@ class KeywordClassifier:
             empathy=_contains(text, _EMPATHY_PATTERNS),
             note="keyword classifier (offline mode)",
             signals=_signals(text, utterance),
+            jargon_terms=_jargon_terms(text),
         )
 
 

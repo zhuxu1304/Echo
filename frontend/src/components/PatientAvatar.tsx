@@ -3,6 +3,8 @@ import { TalkingHead } from "@met4citizen/talkinghead";
 import { HeadAudio } from "@met4citizen/headaudio/modules/headaudio.mjs";
 import workletUrl from "@met4citizen/headaudio/dist/headworklet.min.mjs?url";
 import modelUrl from "@met4citizen/headaudio/dist/model-en-mixed.bin?url";
+import { gesturesWhileSpeaking, lookFor, reactionFor } from "../avatar/expression";
+import type { PatientEmotion } from "../types";
 
 // Replace these sample GLBs with case-specific avatars using the same rig.
 const PATIENT_MODELS: Record<string, { url: string; body: "M" | "F" }> = {
@@ -14,15 +16,18 @@ const PATIENT_MODELS: Record<string, { url: string; body: "M" | "F" }> = {
 export interface PatientAvatarHandle { activateAudio: () => Promise<void> }
 interface Props {
   caseId: string;
-  trust: number;
-  rapport: number;
-  personaId: string;
+  /** Emotion after the turn on screen; null before the first answer. */
+  emotion: PatientEmotion | null;
+  /** Changes once per answer, so the one-shot reaction plays exactly once. */
+  reactionKey: string | null;
+  /** The patient has left: the avatar walks out of the room. */
+  leaving: boolean;
   listening: boolean;
   audio: HTMLAudioElement | null;
 }
 
 /** TalkingHead renders the GLB; HeadAudio derives visemes from actual speech. */
-const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAvatar({ caseId, trust, rapport, personaId, listening, audio }, ref) {
+const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAvatar({ caseId, emotion, reactionKey, leaving, listening, audio }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const headRef = useRef<TalkingHead | null>(null);
   const lipRef = useRef<HeadAudio | null>(null);
@@ -30,6 +35,8 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [lipReady, setLipReady] = useState(false);
   const [lipUnavailable, setLipUnavailable] = useState(false);
+  const gestureChance = useRef(.5);
+  gestureChance.current = gesturesWhileSpeaking(emotion);
 
   useImperativeHandle(ref, () => ({
     async activateAudio() {
@@ -52,9 +59,12 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
     const initialization = (async () => {
       try {
         head = new TalkingHead(node, {
-          cameraView: "head", cameraRotateEnable: false, cameraZoomEnable: false,
+          // "upper" frames head, shoulders and chest: a seated half-body view behind the desk.
+          cameraView: "upper", cameraRotateEnable: false, cameraZoomEnable: false,
           modelPixelRatio: 1, modelFPS: 30,
           lipsyncModules: [], lightAmbientIntensity: 2.2, lightDirectIntensity: 8,
+          // Warm light to match the sunlit consultation-room background.
+          lightAmbientColor: 0xfff1e0, lightDirectColor: 0xffe2c4,
           avatarIdleHeadMove: .2, avatarSpeakingHeadMove: .25,
         });
         headRef.current = head;
@@ -103,16 +113,30 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
     };
   }, [caseId]);
 
+  const mood = emotion?.mood ?? "neutral";
+  const intensity = emotion?.intensity ?? .5;
   useEffect(() => {
     const head = headRef.current;
     if (!head || status !== "ready") return;
-    const guarded = trust < 40 || rapport < 35;
-    head.setMood(!guarded && rapport > 65 ? "happy" : "neutral");
-    head.setFixedValue("browDownLeft", guarded ? .15 : null, 600);
-    head.setFixedValue("browDownRight", guarded ? .15 : null, 600);
-    head.setFixedValue("browInnerUp", personaId === "anxious" || personaId === "embarrassed" ? .16 : null, 600);
-    if (listening) head.lookAtCamera(1200);
-  }, [trust, rapport, personaId, listening, status]);
+    const look = lookFor(emotion);
+    head.setMood(look.head);
+    Object.entries(look.morphs).forEach(([name, value]) => head.setFixedValue(name, value, 700));
+  }, [mood, intensity, status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const head = headRef.current;
+    if (!head || status !== "ready" || !reactionKey) return;
+    const reaction = reactionFor(emotion);
+    if (!reaction) return;
+    head.playGesture(reaction.face, reaction.seconds);
+    if (!reaction.gesture) return;
+    const later = setTimeout(() => head.playGesture(reaction.gesture as string, reaction.seconds), 450);
+    return () => clearTimeout(later);
+  }, [reactionKey, status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (listening && status === "ready") headRef.current?.lookAtCamera(1200);
+  }, [listening, status]);
 
   useEffect(() => {
     const head = headRef.current;
@@ -120,6 +144,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
     if (!audio || !head || !lip || !lipReady) return;
     let cancelled = false;
     let source: MediaElementAudioSourceNode | null = null;
+    let hands: ReturnType<typeof setInterval> | undefined;
     void (async () => {
       try {
         // Do not take over the element until the context can actually play.
@@ -129,21 +154,25 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
         sources.current.set(audio, source);
         source.connect(head.audioCtx.destination);
         source.connect(lip);
+        // Each call is one movement; repeat while the patient talks.
+        hands = setInterval(() => head.speakWithHands(0, gestureChance.current), 2600);
       } catch (err) {
         console.warn("Audio-driven lip sync is unavailable", err);
       }
     })();
     return () => {
       cancelled = true;
+      clearInterval(hands);
       source?.disconnect();
     };
   }, [audio, lipReady]);
 
-  return <div className="patient-portrait patient-3d" aria-label="Animated 3D patient avatar">
-    <div className="patient-canvas" ref={container} />
-    {status === "loading" && <div className="patient-loading">Preparing your patient…</div>}
-    {status === "error" && <div className="patient-loading">3D patient unavailable</div>}
-    {status === "ready" && lipUnavailable && <span className="patient-lip-warning">Lip sync unavailable</span>}
+  const label = leaving ? "The patient has left the room" : `Animated 3D patient, seated across the desk, looking ${mood}`;
+  return <div className={leaving ? "avatar-layer is-leaving" : `avatar-layer mood-${mood}`} role="img" aria-label={label}>
+    <div className="avatar-canvas" ref={container} />
+    {status === "loading" && <div className="avatar-loading">Preparing your patient…</div>}
+    {status === "error" && <div className="avatar-loading">3D patient unavailable</div>}
+    {status === "ready" && lipUnavailable && <span className="avatar-warning">Lip sync unavailable</span>}
   </div>;
 });
 

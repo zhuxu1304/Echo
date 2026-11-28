@@ -9,22 +9,41 @@ interface Props {
   showScores: (branchId: string) => boolean;
 }
 
-function defaultPair(branches: BranchView[], activeId: string): [string, string] | null {
+type Pair = readonly [string, string];
+
+function defaultPair(branches: BranchView[], activeId: string): Pair | null {
   if (branches.length < 2) return null;
   const original = branches[0].id;
   const other = activeId !== original ? activeId : branches[branches.length - 1].id;
   return [original, other];
 }
 
+/** Keep the user's picks while they still exist; fill missing ones with the default pair. */
+function syncPair(prev: Pair, branches: BranchView[], activeId: string): Pair {
+  const fallback = defaultPair(branches, activeId);
+  if (!fallback) return prev;
+  const ids = branches.map((br) => br.id);
+  const a = ids.includes(prev[0]) ? prev[0] : fallback[0];
+  let b = ids.includes(prev[1]) ? prev[1] : fallback[1];
+  if (b === a && !ids.includes(prev[1])) b = ids.find((id) => id !== a) ?? b;
+  return a === prev[0] && b === prev[1] ? prev : [a, b];
+}
+
 export default function ComparePanel({ sessionId, branches, activeBranchId, showScores }: Props) {
-  const initial = defaultPair(branches, activeBranchId);
-  const [a, setA] = useState(initial?.[0] ?? "");
-  const [b, setB] = useState(initial?.[1] ?? "");
+  const [pair, setPair] = useState<Pair>(() => syncPair(["", ""], branches, activeBranchId));
   const [result, setResult] = useState<Comparison | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [a, b] = pair;
+  // Fact comparison reveals review content, so it unlocks with the same per-branch rule as scores.
+  const unlocked = Boolean(a && b) && showScores(a) && showScores(b);
+
+  // A second branch may appear while this panel is open (e.g. a fork from the chat).
+  useEffect(() => {
+    setPair((prev) => syncPair(prev, branches, activeBranchId));
+  }, [branches, activeBranchId]);
 
   useEffect(() => {
-    if (!a || !b || a === b) {
+    if (!a || !b || a === b || !unlocked) {
       setResult(null);
       return;
     }
@@ -37,9 +56,9 @@ export default function ComparePanel({ sessionId, branches, activeBranchId, show
     return () => {
       cancelled = true;
     };
-  }, [sessionId, a, b, branches]);
+  }, [sessionId, a, b, branches, unlocked]);
 
-  if (!initial) {
+  if (branches.length < 2) {
     return <p className="muted">Click "↩ Try a different question" on any patient answer to create a second branch, then compare here.</p>;
   }
 
@@ -54,12 +73,15 @@ export default function ComparePanel({ sessionId, branches, activeBranchId, show
   return (
     <div className="compare">
       <div className="compare-pickers">
-        A {select(a, setA)} vs B {select(b, setB)}
+        A {select(a, (v) => setPair([v, b]))} vs B {select(b, (v) => setPair([a, v]))}
       </div>
       {a === b && <p className="muted">Pick two different branches.</p>}
+      {a !== b && !unlocked && (
+        <p className="muted">Finish both consultations to compare what each path uncovered.</p>
+      )}
       {error && <p className="warn-text">{error}</p>}
-      {result && showScores(a) && showScores(b) && <ScoreDiff a={a} b={b} branches={branches} />}
-      {result && <ComparisonView result={result} />}
+      {result && unlocked && <ScoreDiff a={a} b={b} branches={branches} />}
+      {result && unlocked && <ComparisonView result={result} />}
     </div>
   );
 }

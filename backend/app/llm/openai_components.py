@@ -14,6 +14,28 @@ from app.llm.openai_json import JsonLLM, object_schema, string_array
 _CLASSIFIER_SIGNALS = [s for s in SIGNALS if s not in ("repeat", "open_question", "leading", "stacked")]
 
 
+def _bool_field(data: dict[str, object], field: str) -> bool:
+    """Strict boolean: json_object mode only guarantees JSON, not field types.
+
+    A missing flag means False; any non-boolean value is rejected (retry/fallback).
+    """
+    value = data.get(field)
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise LLMError(f"Field '{field}' must be a boolean, got {type(value).__name__}")
+    return value
+
+
+def _optional_str(data: dict[str, object], field: str) -> str:
+    value = data.get(field)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise LLMError(f"Field '{field}' must be a string, got {type(value).__name__}")
+    return value
+
+
 def _str_tuple(value: object, field: str) -> tuple[str, ...]:
     if value is None:  # json_object mode: a missing list is treated as empty
         return ()
@@ -54,12 +76,12 @@ class OpenAIClassifier:
         signals = tuple(
             s for s in _str_tuple(data.get("signals"), "signals") if s in _CLASSIFIER_SIGNALS
         )
-        empathy = bool(data.get("empathy")) or "empathy" in signals
+        empathy = _bool_field(data, "empathy") or "empathy" in signals
         return Classification(
             topics=topics,
             empathy=empathy,
-            needs_clarification=bool(data.get("needs_clarification")),
-            note=str(data.get("note", "")),
+            needs_clarification=_bool_field(data, "needs_clarification"),
+            note=_optional_str(data, "note"),
             signals=signals,
             jargon_terms=_str_tuple(data.get("jargon_terms"), "jargon_terms"),
             usage=usage,
@@ -81,9 +103,10 @@ class OpenAIGenerator:
             schema=schema,
             temperature=0.8,
         )
-        reply = str(data.get("reply", "")).strip()
-        if not reply:
-            raise LLMError("Generator returned an empty reply")
+        reply = data.get("reply")
+        if not isinstance(reply, str) or not reply.strip():
+            raise LLMError("Generator returned an empty or non-string reply")
+        reply = reply.strip()
         used = _str_tuple(data.get("used_fact_ids"), "used_fact_ids")
         # Invented ids carry no meaning; the verifier still audits the reply text.
         return GenerationResult(reply=reply, used_fact_ids=_known(ctx, used), usage=usage)

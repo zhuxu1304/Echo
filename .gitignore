@@ -16,4 +16,5 @@ frontend/dist/
 
 # os / editor
 .DS_Store
+.idea/
 .claude/settings.local.json

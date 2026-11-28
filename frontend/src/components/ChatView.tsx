@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { BranchDetail, ExchangeView } from "../types";
+import { api } from "../api";
+import VoiceRecorder from "./VoiceRecorder";
+import VoicePlayback from "./VoicePlayback";
 
 interface Props {
   branch: BranchDetail | null;
@@ -9,28 +12,34 @@ interface Props {
   onSelect: (exchangeId: string) => void;
   onFork: (exchangeId: string) => void;
   onSend: (text: string) => Promise<boolean>;
+  onReveal: (exchangeId: string) => Promise<boolean>;
+  onPlayback: (id: string, playing: boolean, element?: HTMLAudioElement) => void;
+  disabled?: boolean;
 }
 
 const MAX_LENGTH = 1000;
 
-export default function ChatView({ branch, devMode, pendingText, selectedId, onSelect, onFork, onSend }: Props) {
+export default function ChatView({ branch, devMode, pendingText, selectedId, onSelect, onFork, onSend, onReveal, onPlayback, disabled = false }: Props) {
   const [draft, setDraft] = useState("");
+  const [voiceAvailable, setVoiceAvailable] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const count = branch?.exchanges.length ?? 0;
+
+  useEffect(() => {
+    let active = true;
+    api.voiceStatus().then((result) => { if (active) setVoiceAvailable(result.available); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [count, pendingText]);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, [branch?.id]);
-
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     const text = draft.trim();
-    if (!text || pendingText || !branch) return;
+    if (!text || text.length > MAX_LENGTH || pendingText || voiceBusy || disabled || !branch || branch.exchanges.at(-1)?.playback === "partial") return;
     setDraft("");
     const ok = await onSend(text);
     if (!ok) setDraft(text);
@@ -58,10 +67,14 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
             key={ex.id}
             exchange={ex}
             devMode={devMode}
+            voiceAvailable={voiceAvailable}
             selected={ex.id === selectedId}
             isForkPoint={ex.id === branch.forked_from_exchange_id}
             onSelect={() => onSelect(ex.id)}
             onFork={() => onFork(ex.id)}
+            onReveal={() => onReveal(ex.id)}
+            disabled={disabled}
+            onPlayback={onPlayback}
           />
         ))}
         {pendingText && (
@@ -73,17 +86,21 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
       </div>
       <form className="composer" onSubmit={submit}>
         <textarea
-          ref={inputRef}
           value={draft}
           maxLength={MAX_LENGTH}
           placeholder="Ask the patient a question… (Enter to send, Shift+Enter for a new line)"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
           rows={2}
+          disabled={disabled || branch.exchanges.at(-1)?.playback === "partial"}
         />
-        <button type="submit" disabled={!draft.trim() || Boolean(pendingText)}>
-          Send
-        </button>
+        <div className="composer-actions">
+          {voiceAvailable && <VoiceRecorder disabled={disabled || Boolean(pendingText) || branch.exchanges.at(-1)?.playback === "partial"} onBusyChange={setVoiceBusy} onTranscript={(text) => setDraft((previous) => previous ? `${previous}\n${text}` : text)} />}
+          <button type="submit" disabled={disabled || branch.exchanges.at(-1)?.playback === "partial" || !draft.trim() || draft.length > MAX_LENGTH || Boolean(pendingText) || voiceBusy}>Send</button>
+        </div>
+        {voiceAvailable && <small className="muted">Record, review the transcript, then send. Patient voices are AI-generated.</small>}
+        {!voiceAvailable && <small className="muted">Voice is unavailable. Configure OPENAI_API_KEY on the server to enable it.</small>}
+        {draft.length > MAX_LENGTH && <small className="warn-text">Please shorten the transcript to {MAX_LENGTH} characters.</small>}
       </form>
     </>
   );
@@ -92,20 +109,25 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
 interface BlockProps {
   exchange: ExchangeView;
   devMode: boolean;
+  voiceAvailable: boolean;
   selected: boolean;
   isForkPoint: boolean;
   onSelect: () => void;
   onFork: () => void;
+  onReveal: () => Promise<boolean>;
+  disabled: boolean;
+  onPlayback: (id: string, playing: boolean, element?: HTMLAudioElement) => void;
 }
 
-function ExchangeBlock({ exchange, devMode, selected, isForkPoint, onSelect, onFork }: BlockProps) {
+function ExchangeBlock({ exchange, devMode, voiceAvailable, selected, isForkPoint, onSelect, onFork, onReveal, disabled, onPlayback }: BlockProps) {
   const newFacts = exchange.debug.said.length;
   return (
     <div className={selected ? "exchange selected" : "exchange"}>
       <div className="turn-label">Turn {exchange.turn_number}</div>
       <div className="bubble student">{exchange.student_text}</div>
       <div className="bubble patient" onClick={onSelect}>
-        {exchange.patient_text}
+        {exchange.playback === "full" ? exchange.patient_text : <button type="button" className="link" onClick={(e) => { e.stopPropagation(); void onReveal(); }}>Read patient response</button>}
+        {voiceAvailable && exchange.playback === "full" && <VoicePlayback exchangeId={exchange.id} disabled={disabled} onPlayback={onPlayback} />}
         <div className="bubble-meta">
           {exchange.playback === "partial" && <span className="badge warn">partially played</span>}
           {devMode && exchange.debug.fallback_used && <span className="badge warn">safe fallback</span>}
@@ -116,7 +138,7 @@ function ExchangeBlock({ exchange, devMode, selected, isForkPoint, onSelect, onF
             </button>
           )}
           {exchange.playback === "full" && (
-            <button className="link fork" onClick={(e) => { e.stopPropagation(); onFork(); }}>
+            <button className="link fork" disabled={disabled} onClick={(e) => { e.stopPropagation(); onFork(); }}>
               ↩ Try a different question
             </button>
           )}

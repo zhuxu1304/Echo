@@ -243,6 +243,19 @@ class Repository:
             raise NotFoundError(f"Exchange '{exchange_id}' not found")
         return ExchangeRecord.model_validate_json(row["record_json"])
 
+    def complete_playback(self, exchange_id: str) -> ExchangeRecord:
+        """Mark a displayed or completely played answer as heard, idempotently."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT record_json FROM exchanges WHERE id = ?", (exchange_id,)).fetchone()
+            if row is None:
+                raise NotFoundError(f"Exchange '{exchange_id}' not found")
+            exchange = ExchangeRecord.model_validate_json(row["record_json"])
+            if exchange.playback != "full":
+                exchange = exchange.model_copy(update={"playback": "full"})
+                conn.execute("UPDATE exchanges SET record_json = ? WHERE id = ?",
+                             (exchange.model_dump_json(), exchange_id))
+        return exchange
+
     def get_path(self, head_id: str | None) -> tuple[ExchangeRecord, ...]:
         """Exchanges from the root to `head_id`, in conversation order."""
         if head_id is None:

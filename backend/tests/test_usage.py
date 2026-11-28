@@ -7,7 +7,7 @@ import pytest
 from app.analysis.usage import summarize
 from app.engine.types import CallUsage
 from app.llm.openai_json import JsonLLM
-from app.llm.pricing import estimate_cost, price_for
+from app.llm.pricing import estimate_cost, estimate_realtime_cost, estimate_transcription_cost, price_for
 from tests.conftest import make_exchange
 
 
@@ -19,6 +19,24 @@ def test_pricing_known_dated_and_unknown_models():
     # cached tokens are billed at the cached rate
     assert estimate_cost("gpt-4.1-mini", 1_000_000, 1_000_000, 0) == pytest.approx(0.10)
     assert estimate_cost("unknown", 10, 0, 10) is None
+
+
+def test_transcription_price_uses_measured_duration():
+    assert estimate_transcription_cost("gpt-transcribe", 60) == pytest.approx(0.0045)
+    assert estimate_transcription_cost("gpt-transcribe", 30) == pytest.approx(0.00225)
+    assert estimate_transcription_cost("unknown", 60) is None
+    with pytest.raises(ValueError):
+        estimate_transcription_cost("gpt-transcribe", float("nan"))
+
+
+def test_realtime_price_separates_text_audio_and_cached_tokens():
+    tokens = dict(input_text=1000000, cached_text=500000, output_text=100000,
+                  input_audio=200000, cached_audio=100000, output_audio=500000)
+    # text: .30 + .03 + .24; audio: 1 + .03 + 10
+    assert estimate_realtime_cost("gpt-realtime-2.1-mini", **tokens) == pytest.approx(11.60)
+    assert estimate_realtime_cost("unknown", **tokens) is None
+    with pytest.raises(ValueError):
+        estimate_realtime_cost("gpt-realtime-2.1-mini", **(tokens | {"cached_text": 1000001}))
 
 
 async def test_json_llm_reports_usage_including_cached_tokens():

@@ -15,6 +15,7 @@ from app.case.models import Case
 from app.engine.draw import DrawError, DrawOverrides, draw_session
 from app.engine.pipeline import PipelineComponents, PipelineConfig, run_turn
 from app.storage.repository import BranchRecord, InvalidForkError, NotFoundError, Repository
+from app.voice import OpenAIVoice
 
 
 @dataclass
@@ -25,6 +26,7 @@ class AppContainer:
     config: PipelineConfig
     llm_mode: str
     dev_mode_allowed: bool = True
+    voice: OpenAIVoice | None = None
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
 
     def lock_for(self, branch_id: str) -> asyncio.Lock:
@@ -117,10 +119,13 @@ async def post_message(
         case = c.case(session.case_id)
         persona = case.persona(session.persona_id)
         path = c.repo.get_path(branch.head_exchange_id)
+        if path and path[-1].playback != "full":
+            raise HTTPException(status.HTTP_409_CONFLICT, "Finish listening to or reveal the previous answer first")
         outcome = await run_turn(
             case, persona, path, body.text, c.components, c.config, initial=session.initial
         )
-        record = c.repo.append_exchange(branch, body.text, outcome, depth=len(path))
+        record = c.repo.append_exchange(branch, body.text, outcome, depth=len(path),
+                                        playback="partial" if body.await_playback else "full")
     return schemas.exchange_view(case, session.persona_id, record, len(path) + 1)
 
 

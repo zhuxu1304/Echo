@@ -36,6 +36,7 @@ class CreateSessionRequest(_Strict):
 
 class MessageRequest(_Strict):
     text: str = Field(min_length=1, max_length=MAX_UTTERANCE)
+    await_playback: bool = False
 
     @field_validator("text")
     @classmethod

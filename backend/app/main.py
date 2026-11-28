@@ -22,6 +22,8 @@ from app.llm.mock_components import KeywordClassifier, PassThroughVerifier, Temp
 from app.llm.openai_components import OpenAIClassifier, OpenAIGenerator, OpenAIVerifier
 from app.llm.openai_json import JsonLLM
 from app.storage.repository import InvalidForkError, NotFoundError, Repository
+from app.voice import OpenAIVoice
+from app.api.voice_routes import voice_router
 
 logger = logging.getLogger("moodpatient")
 
@@ -54,6 +56,11 @@ def create_app(
         config=PipelineConfig(history_turns=settings.history_turns),
         llm_mode=settings.llm_mode if components is None else "custom",
         dev_mode_allowed=settings.dev_mode_allowed,
+        voice=OpenAIVoice(
+            AsyncOpenAI(api_key=settings.voice_api_key, base_url=settings.voice_base_url, timeout=45.0, max_retries=1),
+            settings.voice_transcription_model,
+            settings.voice_output_model,
+        ) if settings.voice_api_key else None,
     )
     app = FastAPI(title="MoodPatient API", version="0.1.0")
     app.state.container = container
@@ -79,6 +86,7 @@ def create_app(
 
     app.include_router(router)
     app.include_router(dev_router)
+    app.include_router(voice_router)
     p = settings.provider
     logger.info(
         "MoodPatient started in %s mode (classifier=%s, generator=%s, verifier=%s)",

@@ -45,6 +45,28 @@ export interface CaseTeaching {
   evidence: string[];
 }
 
+export type DiagnosisVerdict = "correct" | "partial" | "differential" | "hedged" | "wrong" | "missing";
+
+export interface DiagnosisResult {
+  submitted: string | null;
+  verdict: DiagnosisVerdict;
+  score: number;
+  matched: string;
+  feedback: string;
+  expected: string;
+  /** "key": matched the case's answer key; "semantic": relative score from the semantic judge (LLM, or word overlap offline). */
+  method: "key" | "semantic";
+}
+
+/** Whether the game was won: correct diagnosis and the patient stayed. */
+export interface Outcome {
+  status: "success" | "partial" | "failed";
+  reason: string;
+  final_total: number;
+  process_total: number;
+  diagnosis_score: number;
+}
+
 export interface Debrief {
   outcome: "completed" | "walked_out" | "not_started";
   headline: string;
@@ -58,4 +80,6 @@ export interface Debrief {
   arc: RelationshipArc;
   turns: TurnCoaching[];
   teaching: CaseTeaching;
+  diagnosis: DiagnosisResult | null;
+  result: Outcome | null;
 }

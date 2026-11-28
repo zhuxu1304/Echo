@@ -69,7 +69,8 @@ export const api = {
     post<ExchangeView>(`/api/branches/${branchId}/messages`, { text, await_playback: awaitPlayback }),
   completePlayback: (exchangeId: string) =>
     post<ExchangeView>(`/api/voice/exchanges/${exchangeId}/complete`, {}),
-  finishBranch: (branchId: string) => post<BranchView>(`/api/branches/${branchId}/finish`, {}),
+  finishBranch: (branchId: string, diagnosis: string | null) =>
+    post<BranchView>(`/api/branches/${branchId}/finish`, { diagnosis }),
   fork: (sessionId: string, exchangeId: string) =>
     post<BranchView>(`/api/sessions/${sessionId}/fork`, { exchange_id: exchangeId }),
   compare: (sessionId: string, a: string, b: string) =>

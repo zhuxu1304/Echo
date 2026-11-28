@@ -1,3 +1,4 @@
+import OutcomeBanner from "./OutcomeBanner";
 import type { Debrief } from "./types";
 
 interface Props {
@@ -17,6 +18,7 @@ export default function DebriefCard({ debrief, error, onOpenFeedback, onClose }:
         {!debrief && !error && <p className="muted">Preparing your feedback…</p>}
         {debrief && (
           <>
+            {debrief.result && debrief.diagnosis && <OutcomeBanner result={debrief.result} diagnosis={debrief.diagnosis} />}
             <h2 id="debrief-title">{debrief.headline}</h2>
             <p className="debrief-summary">{debrief.summary}</p>
             <div className="debrief-columns">

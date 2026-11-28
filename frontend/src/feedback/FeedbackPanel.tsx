@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { MissingStatus } from "../types";
 import CoachNote from "./CoachNote";
-import type { Debrief, TopicHint } from "./types";
+import OutcomeBanner, { VERDICT_TEXT } from "./OutcomeBanner";
+import type { Debrief, DiagnosisResult, TopicHint } from "./types";
 
 interface Props {
   debrief: Debrief | null;
@@ -24,11 +25,14 @@ export default function FeedbackPanel({ debrief, error, onJump }: Props) {
   const { arc } = debrief;
   return (
     <div className="feedback">
+      {debrief.result && debrief.diagnosis && <OutcomeBanner result={debrief.result} diagnosis={debrief.diagnosis} />}
       <header className={`feedback-hero outcome-${debrief.outcome}`}>
-        <p className="feedback-grade">{debrief.grade} · {debrief.total}/100</p>
+        <p className="feedback-grade">Conversation: {debrief.grade} · {debrief.total}/100</p>
         <h3>{debrief.headline}</h3>
         <p>{debrief.summary}</p>
       </header>
+
+      {debrief.diagnosis && <DiagnosisSection result={debrief.diagnosis} />}
 
       {debrief.next_steps.length > 0 && (
         <Section title="Your focus for the next attempt">
@@ -67,6 +71,28 @@ export default function FeedbackPanel({ debrief, error, onJump }: Props) {
         <ul>{debrief.teaching.evidence.map((item) => <li key={item.slice(0, 40)}>{item}</li>)}</ul>
       </details>
     </div>
+  );
+}
+
+function DiagnosisSection({ result }: { result: DiagnosisResult }) {
+  return (
+    <section className="feedback-section">
+      <h3>Your diagnosis</h3>
+      <div className={`dx-result verdict-${result.verdict}`}>
+        <p className="dx-line">
+          <span className="dx-verdict">{VERDICT_TEXT[result.verdict]}</span>
+          <span>{result.submitted ? `“${result.submitted}”` : "Nothing submitted"}</span>
+          {result.matched && result.verdict !== "correct" && <span className="muted small">recognised as {result.matched}</span>}
+        </p>
+        <p className="small">{result.feedback}</p>
+        <p className="small"><strong>Expected:</strong> {result.expected}</p>
+        <p className="dx-method small">
+          {result.method === "semantic"
+            ? <>Not in the answer key, so a semantic judge rated how close it is: <strong>{result.score}/100</strong> (relative score).</>
+            : <>Graded with the case's answer key: <strong>{result.score}/100</strong>.</>}
+        </p>
+      </div>
+    </section>
   );
 }
 

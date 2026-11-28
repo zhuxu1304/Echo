@@ -48,6 +48,15 @@ class MessageRequest(_Strict):
         return stripped
 
 
+class FinishRequest(_Strict):
+    diagnosis: str | None = Field(default=None, max_length=200)
+
+    @field_validator("diagnosis")
+    @classmethod
+    def _blank_is_none(cls, v: str | None) -> str | None:
+        return v.strip() or None if v is not None else None
+
+
 class ForkRequest(_Strict):
     exchange_id: str = Field(min_length=1, max_length=64)
     name: str | None = Field(default=None, max_length=60)
@@ -148,6 +157,7 @@ class BranchView(BaseModel):
     forked_from_exchange_id: str | None
     head_exchange_id: str | None
     finished: bool = False
+    diagnosis: str | None = None
 
 
 class BranchDetail(BranchView):
@@ -190,6 +200,7 @@ def branch_view(b: BranchRecord) -> BranchView:
         forked_from_exchange_id=b.forked_from_exchange_id,
         head_exchange_id=b.head_exchange_id,
         finished=b.finished,
+        diagnosis=b.diagnosis,
     )
 
 

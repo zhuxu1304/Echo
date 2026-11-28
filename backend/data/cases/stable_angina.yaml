@@ -11,6 +11,50 @@ summary: >
   history of premature coronary disease.
 working_diagnosis: "Typical (stable) angina pectoris — suspected chronic coronary syndrome"
 
+# Grading of the student's final diagnosis (terms match at word starts).
+diagnosis_key:
+  accepted:
+    - all: ["angin"]
+      none: ["unstab", "prinzmetal", "variant", "vasospas", "microvasc"]
+      label: "Stable angina pectoris"
+      feedback: "Exertional chest tightness that settles within minutes of rest, with cardiovascular risk factors, is typical stable angina."
+    - {all: ["chronic coronary syndrome"], label: "Chronic coronary syndrome"}
+    - {all: ["coronary artery disease"], label: "Coronary artery disease"}
+    - {all: ["coronary heart disease"], label: "Coronary heart disease"}
+    - {all: ["isch", "heart"], label: "Ischaemic heart disease"}  # ischaemic / ischemic
+    - {all: ["cad"], label: "Coronary artery disease"}
+    - {all: ["chd"], label: "Coronary heart disease"}
+    - {all: ["ihd"], label: "Ischaemic heart disease"}
+    - {all: ["ccs"], label: "Chronic coronary syndrome"}
+  partial:
+    - all: ["unstable angin"]
+      label: "Unstable angina"
+      feedback: "Right disease, wrong stage: the pain only comes on exertion and has not changed recently, so it is stable, not an acute coronary syndrome."
+    - all: ["acute coronary"]
+      label: "Acute coronary syndrome"
+      feedback: "Right organ, but nothing here is acute: no pain at rest, no recent worsening."
+    - all: ["myocardial infarct"]
+      label: "Myocardial infarction"
+      score: 40
+      feedback: "An infarction causes prolonged pain, often at rest. Here the tightness is brief, exertional and relieved by rest."
+    - {all: ["heart attack"], label: "Heart attack", score: 40, feedback: "An infarction causes prolonged pain, often at rest. Here the tightness is brief, exertional and relieved by rest."}
+    - {all: ["stemi"], label: "Myocardial infarction", score: 40, feedback: "An infarction causes prolonged pain, often at rest. Here the tightness is brief, exertional and relieved by rest."}
+    - {all: ["coronary"], label: "Coronary disease", feedback: "The right direction. Name the specific diagnosis: stable angina / chronic coronary syndrome."}
+    - {all: ["cardiac"], label: "A cardiac cause", score: 35, feedback: "The right organ. Be specific: which cardiac condition fits exertional, rest-relieved tightness?"}
+    - {all: ["heart"], none: ["heartburn"], label: "A heart problem", score: 35, feedback: "The right organ. Be specific: which cardiac condition fits exertional, rest-relieved tightness?"}
+  differentials:
+    - {all: ["muscul"], label: "Musculoskeletal pain", feedback: "That is the patient's own explanation. Pain that reliably comes with exertion and goes with rest points to the heart."}
+    - {all: ["muscle"], label: "Muscle strain", feedback: "That is the patient's own explanation. Pain that reliably comes with exertion and goes with rest points to the heart."}
+    - {all: ["strain"], label: "Muscle strain", feedback: "That is the patient's own explanation. Pain that reliably comes with exertion and goes with rest points to the heart."}
+    - {all: ["reflux"], label: "Gastro-oesophageal reflux", feedback: "Reflux is related to meals and lying down, not to exertion."}
+    - {all: ["gerd"], label: "Gastro-oesophageal reflux", feedback: "Reflux is related to meals and lying down, not to exertion."}
+    - {all: ["gord"], label: "Gastro-oesophageal reflux", feedback: "Reflux is related to meals and lying down, not to exertion."}
+    - {all: ["heartburn"], label: "Heartburn", feedback: "Reflux is related to meals and lying down, not to exertion."}
+    - {all: ["pulmonary embol"], label: "Pulmonary embolism", feedback: "Embolism presents acutely, often with breathlessness at rest; this pattern is chronic and exertional."}
+    - {all: ["pericard"], label: "Pericarditis", feedback: "Pericarditis pain is sharp, positional and constant, not exertional."}
+    - {all: ["anxiety"], label: "Anxiety", feedback: "Anxiety should only be considered once a cardiac cause of exertional chest pain is ruled out."}
+    - {all: ["panic"], label: "Panic attacks", feedback: "Anxiety should only be considered once a cardiac cause of exertional chest pain is ruled out."}
+
 presenting_group: pain  # open follow-ups target the chief complaint
 evidence:
   - >

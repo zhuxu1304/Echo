@@ -4,13 +4,25 @@ import { HeadAudio } from "@met4citizen/headaudio/modules/headaudio.mjs";
 import workletUrl from "@met4citizen/headaudio/dist/headworklet.min.mjs?url";
 import modelUrl from "@met4citizen/headaudio/dist/model-en-mixed.bin?url";
 import { gesturesWhileSpeaking, lookFor, reactionFor } from "../avatar/expression";
+import { applySeatedPoses, frameSeated } from "../avatar/framing";
 import type { PatientEmotion } from "../types";
 
-// Replace these sample GLBs with case-specific avatars using the same rig.
+// Case-specific Avaturn avatars (Mixamo rig, ARKit blend shapes + Oculus visemes).
 const PATIENT_MODELS: Record<string, { url: string; body: "M" | "F" }> = {
-  stable_angina_01: { url: "/avatars/david.glb", body: "M" },
-  migraine_01: { url: "/avatars/mpfb-optimized.glb", body: "F" },
-  type2_diabetes_01: { url: "/avatars/julia.glb", body: "F" },
+  stable_angina_01: { url: "/avatars/peter.glb", body: "M" },
+  migraine_01: { url: "/avatars/sophie.glb", body: "F" },
+  type2_diabetes_01: { url: "/avatars/angela.glb", body: "F" },
+};
+
+/**
+ * Lights matched to the room photo: soft daylight fill, a gentle key from the
+ * front-left (room light) and a bright rim from behind-right (the window).
+ * Spherical angles: phi from straight up, theta around the vertical axis from the camera.
+ */
+const ROOM_LIGHTING = {
+  lightAmbientColor: 0xfff6ee, lightAmbientIntensity: 1.55,
+  lightDirectColor: 0xfff0e2, lightDirectIntensity: 3, lightDirectPhi: 1.05, lightDirectTheta: -0.5,
+  lightSpotColor: 0xfff8ee, lightSpotIntensity: 14, lightSpotPhi: 0.75, lightSpotTheta: 2.5, lightSpotDispersion: 1,
 };
 
 export interface PatientAvatarHandle { activateAudio: () => Promise<void> }
@@ -59,20 +71,22 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
     const initialization = (async () => {
       try {
         head = new TalkingHead(node, {
-          // "upper" frames head, shoulders and chest: a seated half-body view behind the desk.
+          // "upper" base view; frameSeated() then aims it per avatar (desk ≈ 33 cm below the shoulders).
           cameraView: "upper", cameraRotateEnable: false, cameraZoomEnable: false,
           modelPixelRatio: 1, modelFPS: 30,
-          lipsyncModules: [], lightAmbientIntensity: 2.2, lightDirectIntensity: 8,
-          // Warm light to match the sunlit consultation-room background.
-          lightAmbientColor: 0xfff1e0, lightDirectColor: 0xffe2c4,
+          lipsyncModules: [], ...ROOM_LIGHTING,
           avatarIdleHeadMove: .2, avatarSpeakingHeadMove: .25,
+          // A patient across the desk mostly looks at the doctor (the camera).
+          avatarIdleEyeContact: .6, avatarSpeakingEyeContact: .75,
         });
         headRef.current = head;
+        applySeatedPoses(head);
         const model = PATIENT_MODELS[caseId] ?? PATIENT_MODELS.stable_angina_01;
         await head.showAvatar({ ...model, avatarMood: "neutral", lipsyncLang: "en" }, null, () => {
           if (cancelled) throw new Error("Avatar load cancelled");
         });
         if (cancelled) return;
+        frameSeated(head);
         avatarLoaded = true;
         setStatus("ready");
         if (!head.audioCtx.audioWorklet) { setLipUnavailable(true); return; }

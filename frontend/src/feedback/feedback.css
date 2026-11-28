@@ -70,3 +70,35 @@
 .debrief-columns ul { margin: 0; padding-inline-start: 1rem; font-size: .84rem; line-height: 1.45; }
 .debrief-card .walkout-actions { justify-content: flex-start; }
 @media (max-width: 560px) { .debrief-columns { grid-template-columns: 1fr; } }
+
+/* ---- outcome (win / lose) and diagnosis ---- */
+.outcome-banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; align-items: center; margin-bottom: .9rem; padding: .8rem 1rem; border-radius: 14px; border: 1px solid; }
+.outcome-banner.status-success { background: #ecf7f0; border-color: #bfe0cb; }
+.outcome-banner.status-partial { background: #fdf6e8; border-color: #f0dbb0; }
+.outcome-banner.status-failed { background: #fbefec; border-color: #f0cdc4; }
+.outcome-main { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.outcome-status { font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.status-success .outcome-status { color: #2e7d5b; }
+.status-partial .outcome-status { color: #a26a12; }
+.status-failed .outcome-status { color: #b0452f; }
+.outcome-reason { font-size: .86rem; color: #3e4f49; }
+.outcome-score { text-align: right; line-height: 1; }
+.outcome-score strong { font: 600 1.9rem/1 Georgia, serif; color: #2f4940; }
+.outcome-score span { font-size: .8rem; color: var(--muted); }
+.outcome-parts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: 0; font-size: .78rem; }
+.outcome-parts div { display: flex; gap: .35rem; }
+.outcome-parts dt { color: var(--muted); }
+.outcome-parts dd { margin: 0; font-weight: 600; color: #2f4940; }
+
+.dx-result { padding: .7rem .85rem; border-radius: 12px; border: 1px solid var(--border); background: #f7f8f4; }
+.dx-result.verdict-correct { background: #f1f8f3; border-color: #d5e9dc; }
+.dx-result.verdict-partial, .dx-result.verdict-hedged { background: #fdf8ee; border-color: #f0dfbd; }
+.dx-result.verdict-wrong, .dx-result.verdict-differential, .dx-result.verdict-missing { background: #fbf2ef; border-color: #f0d6cd; }
+.dx-result p { margin: .3rem 0 0; line-height: 1.45; }
+.dx-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin: 0 !important; font-size: .9rem; }
+.dx-verdict { font-weight: 700; color: #2f4940; }
+.dx-method { padding-top: .35rem; border-top: 1px dashed rgb(0 0 0 / .1); color: var(--muted); }
+
+.dx-card .dx-input { width: 100%; min-height: 46px; margin: .2rem 0 1rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--text); font: inherit; font-size: .95rem; }
+.dx-card .dx-input:focus-visible { outline: 3px solid #9ccbb2; outline-offset: 1px; border-color: var(--accent); }
+.dx-card .walkout-actions { align-items: center; }

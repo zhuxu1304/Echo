@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict
 
 from app.analysis.coaching import MISSED, PROBLEMS, SEVERITY, STRENGTHS, Advice
 from app.analysis.coverage import MissingStatus, missing_subtopics
+from app.analysis.diagnosis import DiagnosisResult, Outcome, decide_outcome, grade_diagnosis
+from app.analysis.semantic_diagnosis import SemanticJudgement
 from app.analysis.scoring import SIGNAL_LABELS, ScoreCard, score_branch
 from app.case.models import Case, Persona
 from app.engine.types import ExchangeRecord
@@ -79,6 +81,9 @@ class Debrief(_Frozen):
     arc: RelationshipArc
     turns: tuple[TurnCoaching, ...]
     teaching: CaseTeaching
+    # Set once the attempt is finished: how the diagnosis was graded, and whether the game was won.
+    diagnosis: DiagnosisResult | None = None
+    result: Outcome | None = None
 
 
 def _signals(ex: ExchangeRecord) -> tuple[str, ...]:
@@ -254,17 +259,24 @@ def _next_steps(improvements: list[Coaching], hints: list[TopicHint]) -> tuple[s
 
 
 def build_debrief(
-    case: Case, persona: Persona, path: Sequence[ExchangeRecord], initial: tuple[int, int]
+    case: Case, persona: Persona, path: Sequence[ExchangeRecord], initial: tuple[int, int],
+    finished: bool = False, diagnosis: str | None = None, semantic: SemanticJudgement | None = None,
 ) -> Debrief:
     card = score_branch(case, path, initial)
     strengths = _strengths(path, card)
     improvements = _improvements(path)
     hints = _topic_hints(case, path)
     outcome, headline = _headline(case, card, path)
+    graded = grade_diagnosis(case, diagnosis, semantic) if finished else None
+    result = decide_outcome(card.total, graded, bool(path) and path[-1].walked_out) if graded else None
+    summary = _summary(card, strengths, improvements, hints, initial) if path else headline
+    if graded and result:
+        named = f"You diagnosed: {graded.submitted}. " if graded.submitted else ""
+        summary = f"{named}{graded.feedback} {summary}"
     return Debrief(
         outcome=outcome,
         headline=headline,
-        summary=_summary(card, strengths, improvements, hints, initial) if path else headline,
+        summary=summary,
         total=card.total,
         grade=card.grade,
         strengths=tuple(strengths),
@@ -279,4 +291,6 @@ def build_debrief(
         ),
         teaching=CaseTeaching(working_diagnosis=case.working_diagnosis, summary=case.summary.strip(),
                               evidence=tuple(e.strip() for e in case.evidence)),
+        diagnosis=graded,
+        result=result,
     )

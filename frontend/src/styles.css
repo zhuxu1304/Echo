@@ -208,7 +208,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .locked { margin: 1rem 0; padding: 2.1rem 1.1rem; border: 1px solid #edf0e9; border-radius: 16px; background: #fafbf7; color: #809088; line-height: 1.55; }
 
 /* Intro */
-.start { padding: clamp(2rem, 7vh, 5rem) 1.2rem; background: linear-gradient(110deg, #f6f8f2ee, #f6f8f2bb), url('/assets/consultation-room.png') center / cover; }
+.start { padding: clamp(2rem, 7vh, 5rem) 1.2rem; background: linear-gradient(110deg, #f6f8f2ee, #f6f8f2bb), url('/assets/consultation-room.webp') center / cover; }
 .case-card { max-width: 900px; padding: clamp(1.7rem, 4vw, 3.4rem); border-radius: 22px; border-color: #e7eee4; box-shadow: 0 20px 70px #314f4012; }
 .start-kicker { display: flex; align-items: center; gap: .5rem; color: #759789; font-size: .65rem; font-weight: 750; letter-spacing: .15em; }
 .start-kicker span { width: 7px; height: 7px; border-radius: 50%; background: #81b69d; }

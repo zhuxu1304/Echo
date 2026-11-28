@@ -34,7 +34,7 @@
 }
 .stage-viewport::before {
   content: ""; position: absolute; inset: -24px;
-  background: url("/assets/consultation-room.png") center / cover;
+  background: url("/assets/consultation-room.webp") center / cover;
   filter: blur(18px) saturate(.85) brightness(1.04); opacity: .9;
 }
 .scene {
@@ -44,13 +44,30 @@
 }
 .scene-room { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
 
-/* The patient sits in the chair behind the desk: the canvas bottom is aligned
-   with the desk edge, so the desk hides the body below the chest. */
+/* The patient sits in the chair (centre x ≈ 24.8%, backrest top ≈ 64.5% of the
+   photo). The canvas runs from the scene bottom, well below the desk edge;
+   .scene-desk then hides the lower body, so there is no visible cut line.
+   avatar/framing.ts aims the camera so the desk edge (12.6% above the scene
+   bottom) falls ≈ 33 cm below the shoulders, as for a real seated adult, which
+   keeps gesturing hands (shrug, palms up) above the desk. Keep the bottom and
+   height in sync with DESK_LINE there. Wide enough for a sideways arm. */
 .avatar-layer {
-  position: absolute; left: 25.5%; bottom: 13.5%;
-  width: 40%; height: 67%; translate: -50% 0;
+  position: absolute; left: 24.8%; bottom: 0;
+  width: 50%; height: 85%; translate: -50% 0;
 }
 .avatar-canvas { position: absolute; inset: 0; }
+/* Blend the 3D render into the daylight photo: a touch warmer and softer,
+   with a faint shadow on the chair behind. */
+.avatar-canvas canvas {
+  filter: saturate(.97) sepia(.03) contrast(.98) drop-shadow(10px 6px 16px rgb(60 45 30 / .2));
+}
+/* Desk-front occluder: the same photo, clipped to the desk below its back edge
+   (measured on the 1672×941 photo: y 836 at x 60, 822 at 430, 813 at 1000, 802 at 1600). */
+.scene-desk {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  pointer-events: none;
+  clip-path: polygon(0% 88.9%, 3.6% 88.75%, 25.7% 87.3%, 59.8% 86.35%, 95.7% 85.15%, 100% 85%, 100% 100%, 0% 100%);
+}
 /* Walk-out: the patient gets up and leaves the frame. */
 .avatar-layer.is-leaving { animation: walk-away 2.2s ease-in forwards; }
 @keyframes walk-away {

@@ -57,6 +57,8 @@ _SESSION_MIGRATIONS = {
 }
 _BRANCH_MIGRATIONS = {
     "finished": "INTEGER NOT NULL DEFAULT 0",
+    "diagnosis": "TEXT",
+    "diagnosis_judgement": "TEXT",
 }
 
 
@@ -84,6 +86,8 @@ class BranchRecord:
     head_exchange_id: str | None
     created_at: str
     finished: bool = False  # the student ended this attempt; no further questions
+    diagnosis: str | None = None  # the student's final diagnosis, fixed when finishing
+    diagnosis_judgement: str | None = None  # JSON of the semantic grading, if one was needed
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "finished", bool(self.finished))  # SQLite stores 0/1
@@ -187,15 +191,26 @@ class Repository:
     def _insert_branch(conn: sqlite3.Connection, b: BranchRecord) -> None:
         conn.execute(
             "INSERT INTO branches (id, session_id, name, forked_from_exchange_id, head_exchange_id,"
-            " created_at, finished) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            " created_at, finished, diagnosis, diagnosis_judgement) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (b.id, b.session_id, b.name, b.forked_from_exchange_id, b.head_exchange_id,
-             b.created_at, int(b.finished)),
+             b.created_at, int(b.finished), b.diagnosis, b.diagnosis_judgement),
         )
 
-    def finish_branch(self, branch_id: str) -> BranchRecord:
-        """Mark an attempt as finished (idempotent); retrying means forking a new branch."""
+    def finish_branch(
+        self, branch_id: str, diagnosis: str | None = None, judgement: str | None = None
+    ) -> BranchRecord:
+        """Mark an attempt as finished (idempotent); retrying means forking a new branch.
+
+        The diagnosis is only recorded on the first finish, so it cannot be
+        changed after the results (and the answer) have been seen.
+        """
         with self._connect() as conn:
-            updated = conn.execute("UPDATE branches SET finished = 1 WHERE id = ?", (branch_id,))
+            updated = conn.execute(
+                "UPDATE branches SET diagnosis = CASE WHEN finished = 0 THEN ? ELSE diagnosis END,"
+                " diagnosis_judgement = CASE WHEN finished = 0 THEN ? ELSE diagnosis_judgement END,"
+                " finished = 1 WHERE id = ?",
+                (diagnosis, judgement, branch_id),
+            )
             if updated.rowcount == 0:
                 raise NotFoundError(f"Branch '{branch_id}' not found")
         return self.get_branch(branch_id)

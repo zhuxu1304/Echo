@@ -242,12 +242,14 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
   return <section className={`consult-stage phase-${displayPhase}`} aria-label="Consultation room">
     <div className="stage-viewport">
       <div className="scene">
-        <img className="scene-room" src="/assets/consultation-room.png" alt="" decoding="async" fetchPriority="high" />
+        <img className="scene-room" src="/assets/consultation-room.webp" alt="" decoding="async" fetchPriority="high" />
         <Suspense fallback={<div className="avatar-layer"><div className="avatar-loading">Preparing your patient…</div></div>}>
           <PatientAvatar ref={avatar} caseId={caseId} emotion={captionExchange?.emotion ?? null}
             reactionKey={captionExchange?.id ?? null} leaving={leaving}
             audio={captionAudio} listening={phase === "recording"} />
         </Suspense>
+        {/* The desk from the photo, drawn over the patient so the body disappears behind it. */}
+        <img className="scene-desk" src="/assets/consultation-room.webp" alt="" aria-hidden="true" decoding="async" />
         <div className="scene-status" role="status" aria-live="polite">
           <span className="voice-status-dot" aria-hidden="true" />
           <span className="visually-hidden">{patientName}: </span>{phaseLabel[displayPhase]}

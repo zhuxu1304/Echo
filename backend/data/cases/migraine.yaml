@@ -9,6 +9,34 @@ summary: >
   phonophobia, no aura and no red flags. On a combined oral contraceptive.
 working_diagnosis: "Migraine without aura (ICHD-3 1.1), episodic"
 
+# Grading of the student's final diagnosis (terms match at word starts).
+diagnosis_key:
+  accepted:
+    - all: ["migrain"]
+      none: ["with aura", "chronic migrain", "vestibular", "hemipleg"]
+      label: "Migraine without aura"
+      feedback: "Recurrent one-sided, throbbing attacks with nausea and light sensitivity, lasting hours and worse with activity, fit episodic migraine without aura."
+  partial:
+    - all: ["migrain", "with aura"]
+      label: "Migraine with aura"
+      score: 70
+      feedback: "Right diagnosis, wrong subtype: she has no visual or sensory symptoms before the attacks."
+    - all: ["chronic migrain"]
+      label: "Chronic migraine"
+      score: 70
+      feedback: "Right diagnosis, but chronic migraine needs headache on 15 or more days a month; hers is episodic."
+    - {all: ["primary headache"], label: "A primary headache", score: 40, feedback: "The right category. Which primary headache fits one-sided, throbbing attacks with nausea?"}
+    - {all: ["vascular headache"], label: "Vascular headache", score: 40, feedback: "An outdated term. Name the specific diagnosis."}
+  differentials:
+    - {all: ["tension"], label: "Tension-type headache", feedback: "Tension-type headache is bilateral, pressing and mild, without nausea or worsening on activity."}
+    - {all: ["cluster"], label: "Cluster headache", feedback: "Cluster attacks are short (15-180 min), around the eye, with tearing, and mostly affect men."}
+    - {all: ["medication overuse"], label: "Medication-overuse headache", feedback: "Worth asking about, but her painkiller use is not frequent enough."}
+    - {all: ["sinus"], label: "Sinusitis", feedback: "Sinus headache comes with nasal symptoms and fever, not recurrent attacks with nausea."}
+    - {all: ["tumo"], label: "Brain tumour", feedback: "No red flags: no progression, no neurological signs, no change in pattern."}
+    - {all: ["brain"], label: "A brain lesion", feedback: "No red flags: no progression, no neurological signs, no change in pattern."}
+    - {all: ["haemorrhag"], label: "Haemorrhage", feedback: "A bleed causes a sudden 'worst ever' headache, not recurrent attacks over months."}
+    - {all: ["hemorrhag"], label: "Haemorrhage", feedback: "A bleed causes a sudden 'worst ever' headache, not recurrent attacks over months."}
+
 presenting_group: headache  # open follow-ups target the chief complaint
 evidence:
   - >

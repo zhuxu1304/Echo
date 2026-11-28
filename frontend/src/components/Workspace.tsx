@@ -15,6 +15,7 @@ import ScoreTreePanel from "./ScoreTreePanel";
 import TextComposer from "./TextComposer";
 import VoiceConversation from "./VoiceConversation";
 import DebriefCard from "../feedback/DebriefCard";
+import DiagnosisDialog from "../feedback/DiagnosisDialog";
 import FeedbackPanel from "../feedback/FeedbackPanel";
 import { useDebrief } from "../feedback/useDebrief";
 
@@ -53,6 +54,8 @@ export default function Workspace({ initial, devMode }: Props) {
   const [pendingJump, setPendingJump] = useState<{ branchId: string; exchangeId: string } | null>(null);
   const [voiceActive, setVoiceActive] = useState(false);
   const [showDebrief, setShowDebrief] = useState(false);
+  const [askDiagnosis, setAskDiagnosis] = useState(false);
+  const [finishing, setFinishing] = useState(false);
 
   const branch = ctrl.branch && ctrl.branch.id === ctrl.activeBranchId ? ctrl.branch : null;
   const isFinished = branch?.finished ?? false;
@@ -88,14 +91,20 @@ export default function Workspace({ initial, devMode }: Props) {
     ctrl.selectBranch(branchId);
   };
 
-  const finish = async () => {
-    if (!(await ctrl.finish())) return;
+  const finish = async (diagnosis: string | null) => {
+    setFinishing(true);
+    const done = await ctrl.finish(diagnosis);
+    setFinishing(false);
+    if (!done) return;
+    setAskDiagnosis(false);
     setTab("feedback");
     setShowDebrief(true);
   };
+  /** Normal end: ask for the diagnosis first. After a walk-out there is nothing left to diagnose. */
+  const requestFinish = () => (walkedOut ? void finish(null) : setAskDiagnosis(true));
 
-  // A debrief belongs to one branch; switching branches closes it.
-  useEffect(() => setShowDebrief(false), [ctrl.activeBranchId]);
+  // Dialogs belong to one branch; switching branches closes them.
+  useEffect(() => { setShowDebrief(false); setAskDiagnosis(false); }, [ctrl.activeBranchId]);
 
   const selected = branch?.exchanges.find((e) => e.id === selectedId) ?? null;
   const showScores = (branchId: string) => devMode || ctrl.session.branches.some((b) => b.id === branchId && b.finished);
@@ -121,8 +130,8 @@ export default function Workspace({ initial, devMode }: Props) {
                 <Meter label="Rapport" value={rapport} />
               </div>
             )}
-            {!devMode && !isFinished && (branch?.exchanges.length ?? 0) > 0 && (
-              <button className="primary small-btn" disabled={busy} onClick={() => void finish()}>Finish consultation</button>
+            {!isFinished && (branch?.exchanges.length ?? 0) > 0 && (
+              <button className="primary small-btn" disabled={busy || askDiagnosis} onClick={requestFinish}>Finish consultation</button>
             )}
           </div>
         </header>
@@ -146,7 +155,10 @@ export default function Workspace({ initial, devMode }: Props) {
             onActiveChange={setVoiceActive}
             ended={walkedOut !== null}
             finished={isFinished}
-            overlay={showDebrief && isFinished ? (
+            overlay={askDiagnosis && !isFinished ? (
+              <DiagnosisDialog patientName={s.patient_name} busy={finishing}
+                onSubmit={(dx) => void finish(dx)} onCancel={() => setAskDiagnosis(false)} />
+            ) : showDebrief && isFinished ? (
               <DebriefCard debrief={feedback.debrief} error={feedback.error}
                 onOpenFeedback={() => { setTab("feedback"); setShowDebrief(false); }}
                 onClose={() => setShowDebrief(false)} />
@@ -154,7 +166,7 @@ export default function Workspace({ initial, devMode }: Props) {
             endScreen={walkedOut && (
               <WalkOutScreen patientName={s.patient_name} retryTurn={walkedOut.parent_id ? walkedOut.turn_number - 1 : null}
                 finished={isFinished} disabled={busy}
-                onRetry={() => walkedOut.parent_id && void ctrl.fork(walkedOut.parent_id)} onResults={() => void finish()} />
+                onRetry={() => walkedOut.parent_id && void ctrl.fork(walkedOut.parent_id)} onResults={requestFinish} />
             )}
             composer={
               <TextComposer
@@ -201,7 +213,7 @@ export default function Workspace({ initial, devMode }: Props) {
                   onJump={(id) => { setSelectedId(id); setTab("transcript"); }} />
               )}
               {RESULT_TABS.includes(tab) && !canSeeResults && (
-                <LockedResults hasTurns={(branch?.exchanges.length ?? 0) > 0} onFinish={() => void finish()} disabled={busy} />
+                <LockedResults hasTurns={(branch?.exchanges.length ?? 0) > 0} onFinish={requestFinish} disabled={busy} />
               )}
               {tab === "score" && canSeeResults && branch && (
                 <>

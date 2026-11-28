@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.analysis.compare import Comparison, compare_branches
 from app.analysis.debrief import Debrief, build_debrief
+from app.analysis.diagnosis import needs_semantic
+from app.analysis.semantic_diagnosis import DiagnosisJudge, SemanticJudgement
+from app.engine.ports import LLMError
+from app.llm.diagnosis_judge import OverlapDiagnosisJudge
 from app.analysis.history import StructuredHistory, structured_history
 from app.analysis.score_tree import ScoreTree, build_score_tree
 from app.analysis.scoring import ScoreCard, score_branch
@@ -20,6 +25,9 @@ from app.storage.repository import BranchRecord, InvalidForkError, NotFoundError
 from app.voice import OpenAIVoice
 
 
+logger = logging.getLogger("moodpatient")
+
+
 @dataclass
 class AppContainer:
     cases: dict[str, Case]
@@ -29,6 +37,7 @@ class AppContainer:
     llm_mode: str
     dev_mode_allowed: bool = True
     voice: OpenAIVoice | None = None
+    judge: DiagnosisJudge = field(default_factory=OverlapDiagnosisJudge)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
 
     def lock_for(self, branch_id: str) -> asyncio.Lock:
@@ -136,10 +145,30 @@ async def post_message(
 
 
 @router.post("/branches/{branch_id}/finish", response_model=schemas.BranchView)
-async def finish(branch_id: str, c: AppContainer = Depends(get_container)) -> schemas.BranchView:
-    """End this attempt: results unlock and the branch takes no more questions."""
+async def finish(
+    branch_id: str, body: schemas.FinishRequest | None = None, c: AppContainer = Depends(get_container)
+) -> schemas.BranchView:
+    """End this attempt with the student's diagnosis: results unlock, no more questions."""
+    diagnosis = body.diagnosis if body else None
     async with c.lock_for(branch_id):  # never in the middle of a turn
-        return schemas.branch_view(c.repo.finish_branch(branch_id))
+        branch = c.repo.get_branch(branch_id)
+        judgement = None
+        if not branch.finished:
+            case = c.case(c.repo.get_session(branch.session_id).case_id)
+            judgement = await _judge_once(c, case, diagnosis)
+        stored = judgement.model_dump_json() if judgement else None
+        return schemas.branch_view(c.repo.finish_branch(branch_id, diagnosis, stored))
+
+
+async def _judge_once(c: AppContainer, case: Case, diagnosis: str | None) -> SemanticJudgement | None:
+    """Semantic grading when the answer key cannot decide; a failure falls back to the key."""
+    if not needs_semantic(case, diagnosis):
+        return None
+    try:
+        return await c.judge.judge(case, diagnosis or "")
+    except LLMError as exc:
+        logger.warning("Semantic diagnosis grading failed, using the answer key: %s", exc)
+        return None
 
 
 @router.post(
@@ -201,7 +230,10 @@ def debrief(branch_id: str, c: AppContainer = Depends(get_container)) -> Debrief
     session = c.repo.get_session(branch.session_id)
     case = c.case(session.case_id)
     path = c.repo.get_path(branch.head_exchange_id)
-    return build_debrief(case, case.persona(session.persona_id), path, session.initial)
+    semantic = (SemanticJudgement.model_validate_json(branch.diagnosis_judgement)
+                if branch.diagnosis_judgement else None)
+    return build_debrief(case, case.persona(session.persona_id), path, session.initial,
+                         finished=branch.finished, diagnosis=branch.diagnosis, semantic=semantic)
 
 
 @router.get("/branches/{branch_id}/history", response_model=StructuredHistory)

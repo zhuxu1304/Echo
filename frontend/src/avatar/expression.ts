@@ -9,15 +9,18 @@ interface MoodLook {
   morphs: Morphs;
 }
 
-// Deliberately exaggerated so the state is readable at a glance across the desk.
+// Clearly readable across the desk, tuned for the realistic Avaturn faces:
+// TalkingHead couples browDown to the upper eyelids, so strong brow/squint
+// values make the patient look sleepy. Tension is shown with the mouth
+// (press, frown, jaw) and sneer instead, keeping the eyes open.
 const MOOD_LOOK: Record<PatientMood, MoodLook> = {
-  warm: { head: "happy", morphs: { mouthSmileLeft: .45, mouthSmileRight: .45, cheekSquintLeft: .3, cheekSquintRight: .3 } },
+  warm: { head: "happy", morphs: { mouthSmileLeft: .4, mouthSmileRight: .4, cheekSquintLeft: .25, cheekSquintRight: .25, browInnerUp: .1 } },
   neutral: { head: "neutral", morphs: {} },
-  uneasy: { head: "fear", morphs: { browInnerUp: .65, eyeWideLeft: .25, eyeWideRight: .25, mouthFrownLeft: .2, mouthFrownRight: .2 } },
-  guarded: { head: "neutral", morphs: { browDownLeft: .45, browDownRight: .45, eyeSquintLeft: .3, eyeSquintRight: .3, mouthFrownLeft: .25, mouthFrownRight: .25 } },
-  irritated: { head: "angry", morphs: { browDownLeft: .8, browDownRight: .8, noseSneerLeft: .45, noseSneerRight: .45, eyeSquintLeft: .4, eyeSquintRight: .4, mouthFrownLeft: .45, mouthFrownRight: .45 } },
-  hurt: { head: "sad", morphs: { browInnerUp: .85, mouthFrownLeft: .6, mouthFrownRight: .6, eyesLookDown: .3 } },
-  leaving: { head: "angry", morphs: { browDownLeft: 1, browDownRight: 1, noseSneerLeft: .6, noseSneerRight: .6, eyeSquintLeft: .45, eyeSquintRight: .45, mouthFrownLeft: .6, mouthFrownRight: .6 } },
+  uneasy: { head: "fear", morphs: { browInnerUp: .6, eyeWideLeft: .2, eyeWideRight: .2, mouthFrownLeft: .15, mouthFrownRight: .15, mouthStretchLeft: .15, mouthStretchRight: .15 } },
+  guarded: { head: "neutral", morphs: { browDownLeft: .28, browDownRight: .28, eyeSquintLeft: .12, eyeSquintRight: .12, mouthPressLeft: .3, mouthPressRight: .3, mouthFrownLeft: .2, mouthFrownRight: .2 } },
+  irritated: { head: "angry", morphs: { browDownLeft: .5, browDownRight: .5, noseSneerLeft: .35, noseSneerRight: .35, eyeSquintLeft: .18, eyeSquintRight: .18, mouthFrownLeft: .4, mouthFrownRight: .4, mouthPressLeft: .3, mouthPressRight: .3, jawForward: .15 } },
+  hurt: { head: "sad", morphs: { browInnerUp: .8, mouthFrownLeft: .55, mouthFrownRight: .55, mouthRollLower: .15, eyesLookDown: .2 } },
+  leaving: { head: "angry", morphs: { browDownLeft: .62, browDownRight: .62, noseSneerLeft: .45, noseSneerRight: .45, eyeSquintLeft: .22, eyeSquintRight: .22, mouthFrownLeft: .5, mouthFrownRight: .5, mouthPressLeft: .35, mouthPressRight: .35, jawForward: .2 } },
 };
 
 /** Every morph any mood may hold, so switching moods releases the previous ones. */

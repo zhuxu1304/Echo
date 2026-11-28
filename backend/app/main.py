@@ -20,6 +20,8 @@ from app.engine.pipeline import PipelineComponents, PipelineConfig
 from app.engine.ports import LLMError
 from app.llm.mock_components import KeywordClassifier, PassThroughVerifier, TemplateGenerator
 from app.llm.openai_components import OpenAIClassifier, OpenAIGenerator, OpenAIVerifier
+from app.llm.diagnosis_judge import OpenAIDiagnosisJudge, OverlapDiagnosisJudge
+from app.analysis.semantic_diagnosis import DiagnosisJudge
 from app.llm.openai_json import JsonLLM
 from app.storage.repository import InvalidForkError, NotFoundError, Repository
 from app.voice import OpenAIVoice
@@ -41,6 +43,15 @@ def build_components(settings: Settings) -> PipelineComponents:
     )
 
 
+def build_judge(settings: Settings) -> DiagnosisJudge:
+    """Semantic diagnosis grading uses the verifier model (a judging task)."""
+    if settings.llm_mode == "mock":
+        return OverlapDiagnosisJudge()
+    p = settings.provider
+    client = AsyncOpenAI(api_key=p.api_key, base_url=p.base_url, timeout=30.0, max_retries=1)
+    return OpenAIDiagnosisJudge(JsonLLM(client, p.structured_output), p.model_verifier)
+
+
 def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"detail": message})
 
@@ -53,6 +64,7 @@ def create_app(
         cases=load_cases(settings.cases_dir, settings.persona_file),
         repo=Repository(settings.db_path),
         components=components or build_components(settings),
+        judge=build_judge(settings) if components is None else OverlapDiagnosisJudge(),
         config=PipelineConfig(history_turns=settings.history_turns),
         llm_mode=settings.llm_mode if components is None else "custom",
         dev_mode_allowed=settings.dev_mode_allowed,

@@ -13,7 +13,7 @@ export interface SessionController {
   sendVoice: (text: string) => Promise<ExchangeView | null>;
   completePlayback: (exchangeId: string) => Promise<boolean>;
   fork: (exchangeId: string) => Promise<void>;
-  finish: () => Promise<boolean>;
+  finish: (diagnosis: string | null) => Promise<boolean>;
   clearError: () => void;
 }
 
@@ -82,11 +82,11 @@ export function useSession(initial: SessionView): SessionController {
     }
   }, []);
 
-  const finish = useCallback(async (): Promise<boolean> => {
+  const finish = useCallback(async (diagnosis: string | null): Promise<boolean> => {
     setError(null);
     try {
-      const done = await api.finishBranch(activeBranchId);
-      setBranch((prev) => (prev && prev.id === done.id ? { ...prev, finished: done.finished } : prev));
+      const done = await api.finishBranch(activeBranchId, diagnosis);
+      setBranch((prev) => (prev && prev.id === done.id ? { ...prev, finished: done.finished, diagnosis: done.diagnosis } : prev));
       await refreshSession().catch(() => undefined);
       return true;
     } catch (err) {

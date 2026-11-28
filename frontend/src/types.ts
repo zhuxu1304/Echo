@@ -95,6 +95,8 @@ export interface BranchView {
   head_exchange_id: string | null;
   /** The student ended this attempt: results are unlocked and no more questions are accepted. */
   finished: boolean;
+  /** The student's final diagnosis, submitted when finishing. */
+  diagnosis: string | null;
 }
 
 export interface BranchDetail extends BranchView {

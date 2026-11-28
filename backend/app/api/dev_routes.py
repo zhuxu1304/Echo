@@ -85,7 +85,10 @@ class GodView(BaseModel):
 def options(c: AppContainer = Depends(require_dev)) -> DevOptions:
     first = next(iter(c.cases.values()))
     return DevOptions(
-        cases=[OptionItem(id=k.id, label=k.title) for k in c.cases.values()],
+        cases=[
+            OptionItem(id=k.id, label=f"{k.title} (added)" if k.id in c.uploaded_case_ids else k.title)
+            for k in c.cases.values()
+        ],
         personas=[OptionItem(id=p.id, label=p.label) for p in first.personas],
     )
 

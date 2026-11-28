@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { resolveAvatar } from "../avatar/models";
 import { useReplayAudio } from "../hooks/useReplayAudio";
 import { useSession } from "../hooks/useSession";
 import type { ExchangeView, SessionView } from "../types";
@@ -41,6 +42,8 @@ interface Props {
   /** Branch to open first, e.g. when continuing a consultation from the chat history. */
   initialBranchId?: string;
   coachingMode: boolean;
+  onReviewChange: (reviewing: boolean) => void;
+  onReturnToStart: () => void;
 }
 
 function moodAt(session: SessionView, exchanges: ExchangeView[]): [number, number] {
@@ -48,7 +51,7 @@ function moodAt(session: SessionView, exchanges: ExchangeView[]): [number, numbe
   return rel ? [rel.trust_after, rel.rapport_after] : [session.initial_trust, session.initial_rapport];
 }
 
-export default function Workspace({ initial, initialBranchId, coachingMode }: Props) {
+export default function Workspace({ initial, initialBranchId, coachingMode, onReviewChange, onReturnToStart }: Props) {
   const ctrl = useSession(initial, initialBranchId);
   const replay = useReplayAudio();
   const [tab, setTab] = useState<Tab>("transcript");
@@ -114,14 +117,7 @@ export default function Workspace({ initial, initialBranchId, coachingMode }: Pr
   const busy = voiceActive || Boolean(ctrl.pendingText);
   const walkedOut = lastExchange?.walked_out ? lastExchange : null;
   const feedbackRevision = `${lastExchange?.id}:${lastExchange?.playback}:${isFinished}`;
-  const feedback = useDebrief(branch?.id ?? null, feedbackRevision, coachingMode && Boolean(lastExchange));
-
-  useEffect(() => {
-    if (!coachingMode) {
-      setAskDiagnosis(false);
-      setShowDebrief(false);
-    }
-  }, [coachingMode]);
+  const feedback = useDebrief(branch?.id ?? null, feedbackRevision, (coachingMode || isFinished) && Boolean(lastExchange));
 
   // Follow the newest answer, unless a jump from the score tree asked for a specific turn.
   useEffect(() => {
@@ -153,6 +149,9 @@ export default function Workspace({ initial, initialBranchId, coachingMode }: Pr
   };
   /** Normal end: ask for the diagnosis first. After a walk-out there is nothing left to diagnose. */
   const requestFinish = () => (walkedOut ? void finish(null) : setAskDiagnosis(true));
+  const fork = async (exchangeId: string) => {
+    if (await ctrl.fork(exchangeId)) onReviewChange(false);
+  };
 
   // Dialogs belong to one branch; switching branches closes them.
   useEffect(() => { setShowDebrief(false); setAskDiagnosis(false); }, [ctrl.activeBranchId]);
@@ -180,7 +179,7 @@ export default function Workspace({ initial, initialBranchId, coachingMode }: Pr
               <Meter label="Rapport" value={rapport} />
             </div>
             {!isFinished && (branch?.exchanges.length ?? 0) > 0 && (
-              <button className="primary small-btn" disabled={busy || askDiagnosis} onClick={requestFinish}>Finish consultation</button>
+              <button className="primary small-btn" disabled={busy || Boolean(unplayed) || finishing || askDiagnosis} onClick={requestFinish}>Finish consultation</button>
             )}
             <button ref={notesToggle} type="button" className="notes-toggle"
               aria-expanded={notesOpen} aria-controls={notesId} onClick={notesOpen ? closeNotes : openNotes}>
@@ -193,7 +192,7 @@ export default function Workspace({ initial, initialBranchId, coachingMode }: Pr
           </div>
           <BranchTabs branches={s.branches} activeId={ctrl.activeBranchId} onSelect={ctrl.selectBranch} disabled={busy} />
         </header> : <h1 className="visually-hidden">Consultation with {s.patient_name}</h1>}
-        {ctrl.error && (
+        {ctrl.error && !askDiagnosis && (
           <div className="banner error" onClick={ctrl.clearError}>
             {ctrl.error} <span className="small">(click to dismiss)</span>
           </div>
@@ -202,7 +201,7 @@ export default function Workspace({ initial, initialBranchId, coachingMode }: Pr
           <VoiceConversation
             key={branch.id}
             patientName={s.patient_name}
-            caseId={s.case_id}
+            avatar={resolveAvatar(s)}
             immersive={!coachingMode}
             replay={replayExchange && replay.audio ? { exchange: replayExchange, audio: replay.audio } : null}
             pending={unplayed}
@@ -211,21 +210,24 @@ export default function Workspace({ initial, initialBranchId, coachingMode }: Pr
             onSend={ctrl.sendVoice}
             onComplete={ctrl.completePlayback}
             onActiveChange={setVoiceActive}
+            onDiagnose={!coachingMode && lastExchange && !walkedOut && !isFinished && !unplayed ? requestFinish : undefined}
             ended={walkedOut !== null}
             finished={isFinished}
-            overlay={!coachingMode ? null : askDiagnosis && !isFinished ? (
-              <DiagnosisDialog patientName={s.patient_name} busy={finishing}
+            overlay={askDiagnosis && !isFinished ? (
+              <DiagnosisDialog patientName={s.patient_name} busy={finishing} allowSkip={coachingMode} error={ctrl.error}
                 onSubmit={(dx) => void finish(dx)} onCancel={() => setAskDiagnosis(false)} />
-            ) : showDebrief && isFinished ? (
+            ) : (showDebrief || !coachingMode) && isFinished ? (
               <DebriefCard debrief={feedback.debrief} error={feedback.error}
-                onOpenFeedback={() => { setTab("feedback"); setShowDebrief(false); openNotes(); }}
-                onClose={() => setShowDebrief(false)} />
+                onOpenFeedback={() => { if (!coachingMode) onReviewChange(true); setTab("feedback"); setShowDebrief(false); openNotes(); }}
+                onReturnToStart={onReturnToStart} />
             ) : null}
             endScreen={walkedOut && (coachingMode ? (
               <WalkOutScreen patientName={s.patient_name} retryTurn={walkedOut.parent_id ? walkedOut.turn_number - 1 : null}
                 finished={isFinished} disabled={busy}
-                onRetry={() => walkedOut.parent_id && void ctrl.fork(walkedOut.parent_id)} onResults={requestFinish} />
-            ) : <p className="scene-status" role="status">The patient has left.</p>)}
+                onRetry={() => walkedOut.parent_id && void fork(walkedOut.parent_id)} onResults={requestFinish} />
+            ) : <div className="scene-status" role="status">The patient has left.
+              <button type="button" className="ghost" disabled={finishing || busy} onClick={requestFinish}>See results</button>
+            </div>)}
             composer={
               <TextComposer
                 disabled={voiceActive || unplayed !== null || walkedOut !== null || isFinished}
@@ -277,7 +279,7 @@ export default function Workspace({ initial, initialBranchId, coachingMode }: Pr
             pendingText={ctrl.pendingText}
             selectedId={selectedId}
             onSelect={setSelectedId}
-            onFork={ctrl.fork}
+            onFork={fork}
             onSend={ctrl.send}
             onReveal={ctrl.completePlayback}
             onPlayback={replay.onPlayback}

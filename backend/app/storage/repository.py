@@ -159,6 +159,13 @@ class Repository:
             raise NotFoundError(f"Session '{session_id}' not found")
         return SessionRecord(**dict(row))
 
+    def delete_session(self, session_id: str) -> None:
+        """Delete one consultation and its exchange tree atomically."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM exchanges WHERE session_id = ?", (session_id,))
+            conn.execute("DELETE FROM branches WHERE session_id = ?", (session_id,))
+            conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+
     def recent_sessions(
         self, limit: int
     ) -> tuple[tuple[SessionRecord, tuple[tuple[BranchRecord, ExchangeRecord | None], ...]], ...]:
@@ -168,7 +175,7 @@ class Repository:
         consultation moves it back to the top of the chat history.
         """
         query = """
-            SELECT s.id, MAX(COALESCE(json_extract(e.record_json, '$.created_at'), b.created_at)) AS active
+            SELECT s.id, MAX(MAX(b.created_at, COALESCE(json_extract(e.record_json, '$.created_at'), ''))) AS active
             FROM sessions s
             JOIN branches b ON b.session_id = s.id
             LEFT JOIN exchanges e ON e.id = b.head_exchange_id
@@ -178,6 +185,7 @@ class Repository:
             LIMIT ?
         """
         with self._connect() as conn:
+            conn.execute("BEGIN")  # Keep the IDs and their rows in the same read snapshot.
             ids = [r["id"] for r in conn.execute(query, (limit,)).fetchall()]
             if not ids:
                 return ()

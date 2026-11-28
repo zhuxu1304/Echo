@@ -6,14 +6,9 @@ import modelUrl from "@met4citizen/headaudio/dist/model-en-mixed.bin?url";
 import { schedulePatientActivity, type PatientActivity } from "../avatar/activity";
 import { lookFor, reactionFor } from "../avatar/expression";
 import { applySeatedPoses, frameSeated } from "../avatar/framing";
+import type { AvatarModel } from "../avatar/models";
 import type { PatientEmotion } from "../types";
 
-// Case-specific Avaturn avatars (Mixamo rig, ARKit blend shapes + Oculus visemes).
-const PATIENT_MODELS: Record<string, { url: string; body: "M" | "F" }> = {
-  stable_angina_01: { url: "/avatars/peter.glb", body: "M" },
-  migraine_01: { url: "/avatars/sophie.glb", body: "F" },
-  type2_diabetes_01: { url: "/avatars/angela.glb", body: "F" },
-};
 
 /**
  * Lights matched to the room photo: soft daylight fill, a gentle key from the
@@ -31,7 +26,8 @@ const GESTURE_TRANSITION_MS = 240;
 
 export interface PatientAvatarHandle { activateAudio: () => Promise<void> }
 interface Props {
-  caseId: string;
+  /** Which GLB to load; see resolveAvatar(). */
+  model: AvatarModel;
   /** Emotion after the turn on screen; null before the first answer. */
   emotion: PatientEmotion | null;
   /** Changes once per answer, so the one-shot reaction plays exactly once. */
@@ -44,7 +40,7 @@ interface Props {
 }
 
 /** TalkingHead renders the GLB; HeadAudio derives visemes from actual speech. */
-const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAvatar({ caseId, emotion, reactionKey, leaving, activity, audio, speechSource }, ref) {
+const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAvatar({ model, emotion, reactionKey, leaving, activity, audio, speechSource }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const headRef = useRef<TalkingHead | null>(null);
   const lipRef = useRef<HeadAudio | null>(null);
@@ -88,8 +84,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
         });
         headRef.current = head;
         applySeatedPoses(head);
-        const model = PATIENT_MODELS[caseId] ?? PATIENT_MODELS.stable_angina_01;
-        await head.showAvatar({ ...model, avatarMood: "neutral", lipsyncLang: "en" }, null, () => {
+        await head.showAvatar({ url: model.url, body: model.body, avatarMood: "neutral", lipsyncLang: "en" }, null, () => {
           if (cancelled) throw new Error("Avatar load cancelled");
         });
         if (cancelled) return;
@@ -132,7 +127,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
         void initialization.finally(() => { if (ctx.state !== "closed") void ctx.close(); });
       }
     };
-  }, [caseId]);
+  }, [model.url, model.body]);
 
   const mood = emotion?.mood ?? "neutral";
   const intensity = emotion?.intensity ?? .5;
@@ -153,7 +148,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
     const { face, gesture, seconds } = reaction;
 
     if (!audio) {
-      head.playGesture(face, Math.min(seconds, 1.5));
+      if (face) head.playGesture(face, Math.min(seconds, 1.5));
       const later = gesture ? setTimeout(() => {
         head.playGesture(gesture, 1, false, GESTURE_TRANSITION_MS);
       }, REACTION_GESTURE_CUE_SECONDS * 1000) : undefined;
@@ -166,7 +161,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
     // If the avatar loaded late or the listener sought ahead, skip the opening reaction.
     if (audio.paused || audio.ended || audio.currentTime > REACTION_GESTURE_CUE_SECONDS) return;
     const remaining = () => Number.isFinite(audio.duration) ? audio.duration - audio.currentTime : seconds;
-    head.playGesture(face, Math.max(.3, Math.min(seconds, 1.5, remaining())));
+    if (face) head.playGesture(face, Math.max(.3, Math.min(seconds, 1.5, remaining())));
     const stop = () => {
       head.stopGesture(GESTURE_TRANSITION_MS);
       audio.removeEventListener("timeupdate", cueGesture);

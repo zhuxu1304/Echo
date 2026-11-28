@@ -84,6 +84,7 @@ patient:
   age: 58
   sex: male
   setting: "General practice, first consultation about this complaint"
+  avatar: peter
 
 sections:
   - "Presenting complaint"

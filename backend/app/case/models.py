@@ -41,6 +41,9 @@ class PatientProfile(_Frozen):
     age: int = Field(ge=0, le=120)
     sex: str
     setting: str
+    # Optional avatar name (a GLB in frontend/public/avatars, without "-facebuilder.glb").
+    # Omitted: the frontend picks a stock avatar from sex and age.
+    avatar: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 
 class Case(BaseModel):

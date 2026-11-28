@@ -102,3 +102,5 @@
 .dx-card .dx-input { width: 100%; min-height: 46px; margin: .2rem 0 1rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--text); font: inherit; font-size: .95rem; }
 .dx-card .dx-input:focus-visible { outline: 3px solid #9ccbb2; outline-offset: 1px; border-color: var(--accent); }
 .dx-card .walkout-actions { align-items: center; }
+dialog.dx-card { width: min(36rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; border: 0; }
+dialog.dx-card::backdrop { background: rgb(30 36 33 / .42); backdrop-filter: blur(2px); }

@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api";
-import type { DevOptions, SessionOverrides } from "../types";
+import type { DevOptions, SessionOverrides, SessionSummary } from "../types";
 import ChatHistory from "./ChatHistory";
 
 interface Props {
+  /** Changes when the case list changes (an admin added a case). */
+  casesRevision: number;
   coachingMode: boolean;
   starting: boolean;
   onStart: (overrides: SessionOverrides) => void;
-  onOpen: (sessionId: string, branchId?: string) => void;
+  onOpen: (item: SessionSummary) => void;
   onRetry: (sessionId: string, exchangeId: string) => void;
 }
 
 const RANDOM = "";
 
-export default function StartScreen({ coachingMode, starting, onStart, onOpen, onRetry }: Props) {
+export default function StartScreen({ casesRevision, coachingMode, starting, onStart, onOpen, onRetry }: Props) {
   return (
     <main className="start">
       <section className="case-card" aria-labelledby="practice-title">
@@ -29,7 +31,7 @@ export default function StartScreen({ coachingMode, starting, onStart, onOpen, o
           <img className="start-room" src="/assets/consultation-room.webp" alt="" width={1672} height={941} />
         </div>
         <ChatHistory coachingMode={coachingMode} busy={starting} onOpen={onOpen} onRetry={onRetry} />
-        {coachingMode && <DevStartOptions starting={starting} onStart={onStart} />}
+        {coachingMode && <DevStartOptions key={casesRevision} starting={starting} onStart={onStart} />}
       </section>
     </main>
   );

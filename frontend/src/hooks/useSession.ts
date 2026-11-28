@@ -12,7 +12,7 @@ export interface SessionController {
   send: (text: string) => Promise<boolean>;
   sendVoice: (text: string, warmupId?: string | null) => Promise<ExchangeView | null>;
   completePlayback: (exchangeId: string) => Promise<boolean>;
-  fork: (exchangeId: string) => Promise<void>;
+  fork: (exchangeId: string) => Promise<boolean>;
   finish: (diagnosis: string | null) => Promise<boolean>;
   clearError: () => void;
 }
@@ -42,10 +42,6 @@ export function useSession(initial: SessionView, initialBranchId?: string): Sess
     };
   }, [activeBranchId]);
 
-  const refreshSession = useCallback(async () => {
-    setSession(await api.getSession(initial.id));
-  }, [initial.id]);
-
   const sendExchange = useCallback(
     async (text: string, awaitPlayback: boolean, warmupId?: string | null): Promise<ExchangeView | null> => {
       setPendingText(text);
@@ -57,8 +53,10 @@ export function useSession(initial: SessionView, initialBranchId?: string): Sess
             ? { ...prev, head_exchange_id: exchange.id, exchanges: [...prev.exchanges, exchange] }
             : prev,
         );
-        // A refresh failure must not make a successfully saved turn look unsent.
-        await refreshSession().catch(() => undefined);
+        setSession((prev) => ({
+          ...prev, branches: prev.branches.map((b) =>
+            b.id === activeBranchId ? { ...b, head_exchange_id: exchange.id } : b),
+        }));
         return exchange;
       } catch (err) {
         setError(errorText(err));
@@ -67,7 +65,7 @@ export function useSession(initial: SessionView, initialBranchId?: string): Sess
         setPendingText(null);
       }
     },
-    [activeBranchId, refreshSession],
+    [activeBranchId],
   );
 
   const send = useCallback(async (text: string) => Boolean(await sendExchange(text, false)), [sendExchange]);
@@ -89,26 +87,28 @@ export function useSession(initial: SessionView, initialBranchId?: string): Sess
     try {
       const done = await api.finishBranch(activeBranchId, diagnosis);
       setBranch((prev) => (prev && prev.id === done.id ? { ...prev, finished: done.finished, diagnosis: done.diagnosis } : prev));
-      await refreshSession().catch(() => undefined);
+      setSession((prev) => ({ ...prev, branches: prev.branches.map((b) => b.id === done.id ? done : b) }));
       return true;
     } catch (err) {
       setError(errorText(err));
       return false;
     }
-  }, [activeBranchId, refreshSession]);
+  }, [activeBranchId]);
 
   const fork = useCallback(
     async (exchangeId: string) => {
       setError(null);
       try {
         const created = await api.fork(session.id, exchangeId);
-        await refreshSession();
+        setSession((prev) => ({ ...prev, branches: [...prev.branches.filter((b) => b.id !== created.id), created] }));
         setActiveBranchId(created.id);
+        return true;
       } catch (err) {
         setError(errorText(err));
+        return false;
       }
     },
-    [session.id, refreshSession],
+    [session.id],
   );
 
   return {

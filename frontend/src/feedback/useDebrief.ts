@@ -9,19 +9,17 @@ interface DebriefState {
 
 /** Loads the teaching debrief again when the turn, playback, or completion state changes. */
 export function useDebrief(branchId: string | null, revision: string, enabled: boolean): DebriefState {
-  const [state, setState] = useState<DebriefState>({ debrief: null, error: null });
+  const [state, setState] = useState<(DebriefState & { key: string }) | null>(null);
+  const key = enabled && branchId ? `${branchId}:${revision}` : null;
 
   useEffect(() => {
-    if (!enabled || !branchId) {
-      setState({ debrief: null, error: null });
-      return;
-    }
+    if (!key || !branchId) return;
     let cancelled = false;
     api.debrief(branchId)
-      .then((debrief) => { if (!cancelled) setState({ debrief, error: null }); })
-      .catch((err) => { if (!cancelled) setState({ debrief: null, error: errorText(err) }); });
+      .then((debrief) => { if (!cancelled) setState({ key, debrief, error: null }); })
+      .catch((err) => { if (!cancelled) setState({ key, debrief: null, error: errorText(err) }); });
     return () => { cancelled = true; };
-  }, [branchId, revision, enabled]);
+  }, [branchId, key]);
 
-  return state;
+  return state && state.key === key ? state : { debrief: null, error: null };
 }

@@ -22,7 +22,7 @@ export default function TextComposer({ disabled, pendingText, disabledHint, onSe
     if (!text || tooLong || blocked) return;
     setDraft("");
     const ok = await onSend(text);
-    if (!ok) setDraft(text);
+    if (!ok) setDraft((current) => current || text);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {

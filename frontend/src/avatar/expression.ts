@@ -19,7 +19,7 @@ const MOOD_LOOK: Record<PatientMood, MoodLook> = {
   uneasy: { head: "fear", morphs: { browInnerUp: .6, eyeWideLeft: .2, eyeWideRight: .2, mouthFrownLeft: .15, mouthFrownRight: .15, mouthStretchLeft: .15, mouthStretchRight: .15 } },
   guarded: { head: "neutral", morphs: { browDownLeft: .28, browDownRight: .28, eyeSquintLeft: .12, eyeSquintRight: .12, mouthPressLeft: .3, mouthPressRight: .3, mouthFrownLeft: .2, mouthFrownRight: .2 } },
   irritated: { head: "angry", morphs: { browDownLeft: .5, browDownRight: .5, noseSneerLeft: .35, noseSneerRight: .35, eyeSquintLeft: .18, eyeSquintRight: .18, mouthFrownLeft: .4, mouthFrownRight: .4, mouthPressLeft: .3, mouthPressRight: .3, jawForward: .15 } },
-  hurt: { head: "sad", morphs: { browInnerUp: .8, mouthFrownLeft: .55, mouthFrownRight: .55, mouthRollLower: .15, eyesLookDown: .2 } },
+  hurt: { head: "sad", morphs: { browInnerUp: .8, mouthFrownLeft: .55, mouthFrownRight: .55, eyesLookDown: .2 } },
   leaving: { head: "angry", morphs: { browDownLeft: .62, browDownRight: .62, noseSneerLeft: .45, noseSneerRight: .45, eyeSquintLeft: .22, eyeSquintRight: .22, mouthFrownLeft: .5, mouthFrownRight: .5, mouthPressLeft: .35, mouthPressRight: .35, jawForward: .2 } },
 };
 
@@ -39,19 +39,21 @@ export function lookFor(emotion: PatientEmotion | null): Look {
     const value = target[name];
     return [name, value === undefined ? null : Math.min(1, value * strength)];
   }));
-  return { head: MOOD_LOOK[mood].head, morphs };
+  // Suppress lip rolls from TalkingHead's implicit moods and idle animations.
+  return { head: MOOD_LOOK[mood].head, morphs: { ...morphs, mouthPucker: 0, mouthRollLower: 0, mouthRollUpper: 0 } };
 }
 
 /** One-shot reaction: an animated facial expression, then an optional hand/head gesture. */
-export interface Reaction { face: string; gesture: string | null; seconds: number }
+export interface Reaction { face: string | null; gesture: string | null; seconds: number }
 
 const REACTIONS: Record<PatientReaction, Reaction> = {
   pleased: { face: "😊", gesture: "yes", seconds: 2.5 },
-  relieved: { face: "🥺", gesture: "yes", seconds: 3 },
-  confused: { face: "🤔", gesture: "shrug", seconds: 3 },
-  annoyed: { face: "🙄", gesture: "side", seconds: 3 },
+  // These emoji presets roll or pucker the lips even during speech.
+  relieved: { face: null, gesture: "yes", seconds: 3 },
+  confused: { face: null, gesture: "shrug", seconds: 3 },
+  annoyed: { face: null, gesture: "side", seconds: 3 },
   offended: { face: "😠", gesture: "no", seconds: 3 },
-  puzzled: { face: "😳", gesture: "shrug", seconds: 2.5 },
+  puzzled: { face: null, gesture: "shrug", seconds: 2.5 },
 };
 
 export function reactionFor(emotion: PatientEmotion | null): Reaction | null {

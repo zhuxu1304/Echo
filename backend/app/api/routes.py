@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -20,7 +21,7 @@ from app.analysis.history import StructuredHistory, structured_history
 from app.analysis.score_tree import ScoreTree, build_score_tree
 from app.analysis.scoring import ScoreCard, score_branch
 from app.api import schemas
-from app.case.models import Case
+from app.case.models import Case, Persona
 from app.engine.draw import DrawError, DrawOverrides, draw_session
 from app.engine.pipeline import PipelineComponents, PipelineConfig, run_turn
 from app.storage.repository import BranchRecord, InvalidForkError, NotFoundError, Repository
@@ -41,6 +42,10 @@ class AppContainer:
     dev_mode_allowed: bool = True
     voice: OpenAIVoice | None = None
     judge: DiagnosisJudge = field(default_factory=OverlapDiagnosisJudge)
+    # Admin case uploads: validated against the persona library, kept in memory only.
+    persona_library: tuple[Persona, ...] = ()
+    cases_dir: Path | None = None
+    uploaded_case_ids: frozenset[str] = frozenset()
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
     _prepared_speech: dict[str, tuple[asyncio.Task[bytes | None], asyncio.TimerHandle]] = field(default_factory=dict)
 
@@ -69,6 +74,11 @@ class AppContainer:
             self._discard_prepared_speech(exchange_id)
         await asyncio.gather(*tasks, return_exceptions=True)
 
+    def add_uploaded_case(self, case: Case) -> None:
+        """Register an admin-uploaded case until the server restarts."""
+        self.cases = {**self.cases, case.id: case}
+        self.uploaded_case_ids = self.uploaded_case_ids | {case.id}
+
     def lock_for(self, branch_id: str) -> asyncio.Lock:
         return self._locks.setdefault(branch_id, asyncio.Lock())
 
@@ -86,8 +96,8 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/health")
-def health(c: AppContainer = Depends(get_container)) -> dict[str, str]:
-    return {"status": "ok", "llm_mode": c.llm_mode}
+def health(c: AppContainer = Depends(get_container)) -> dict[str, str | bool]:
+    return {"status": "ok", "llm_mode": c.llm_mode, "dev_mode_allowed": c.dev_mode_allowed}
 
 
 @router.get("/cases", response_model=list[schemas.CaseView])

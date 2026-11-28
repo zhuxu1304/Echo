@@ -13,9 +13,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import AsyncOpenAI
 
+from app.api.admin_case_routes import admin_case_router
 from app.api.dev_routes import dev_router
 from app.api.routes import AppContainer, router
-from app.case.loader import load_cases
+from app.case.loader import load_cases, load_persona_library
 from app.config import Settings, load_settings
 from app.engine.pipeline import PipelineComponents, PipelineConfig
 from app.engine.ports import LLMError
@@ -70,6 +71,8 @@ def create_app(
         config=PipelineConfig(history_turns=settings.history_turns),
         llm_mode=settings.llm_mode if components is None else "custom",
         dev_mode_allowed=settings.dev_mode_allowed,
+        persona_library=load_persona_library(settings.persona_file),
+        cases_dir=settings.cases_dir,
         voice=OpenAIVoice(
             AsyncOpenAI(api_key=settings.voice_api_key, base_url=settings.voice_base_url, timeout=45.0, max_retries=1),
             settings.voice_transcription_model,
@@ -90,7 +93,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type"],
     )
 
@@ -109,6 +112,7 @@ def create_app(
 
     app.include_router(router)
     app.include_router(dev_router)
+    app.include_router(admin_case_router)
     app.include_router(voice_router)
     app.include_router(history_router)
     p = settings.provider

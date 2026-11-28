@@ -63,6 +63,7 @@ patient:
   age: 29
   sex: female
   setting: "General practice, first consultation about headaches"
+  avatar: sophie
 
 sections:
   - "Presenting complaint"

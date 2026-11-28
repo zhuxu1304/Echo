@@ -5,8 +5,7 @@ import type { SessionSummary } from "../types";
 interface Props {
   coachingMode: boolean;
   busy: boolean;
-  /** Opens a consultation, optionally on a given branch (default: the original). */
-  onOpen: (sessionId: string, branchId?: string) => void;
+  onOpen: (item: SessionSummary) => void;
   onRetry: (sessionId: string, exchangeId: string) => void;
 }
 
@@ -22,6 +21,7 @@ export default function ChatHistory(props: Props) {
   const { coachingMode, busy, onOpen, onRetry } = props;
   const [items, setItems] = useState<SessionSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,21 +34,45 @@ export default function ChatHistory(props: Props) {
     };
   }, []);
 
-  if (error) return <p className="warn-text">Chat history unavailable: {error}</p>;
-  if (!items || items.length === 0) return null;
+  const remove = async (item: SessionSummary) => {
+    const confirmed = window.confirm(
+      `Delete the consultation with ${item.patient_name} from ${when(item.last_activity)}? ` +
+      "This permanently removes the transcript and all attempts."
+    );
+    if (!confirmed) return;
+    setDeletingId(item.id);
+    setError(null);
+    try {
+      await api.deleteSession(item.id);
+      setItems((current) => current?.filter(({ id }) => id !== item.id) ?? null);
+      setItems(await api.listSessions());
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  if (!items?.length) return error ? <p className="warn-text" role="alert">{error}</p> : null;
   return (
     <section className="chat-history" aria-labelledby="chat-history-title">
       <h2 id="chat-history-title">Previous consultations</h2>
+      {error && <p className="warn-text" role="alert">{error}</p>}
       <ul>
         {items.map((item) => (
-          <HistoryItem key={item.id} item={item} coachingMode={coachingMode} busy={busy} onOpen={onOpen} onRetry={onRetry} />
+          <HistoryItem key={item.id} item={item} coachingMode={coachingMode} busy={busy || deletingId !== null}
+            onOpen={onOpen} onRetry={onRetry} onDelete={() => void remove(item)} deleting={deletingId === item.id} />
         ))}
       </ul>
     </section>
   );
 }
 
-function HistoryItem({ item, coachingMode, busy, onOpen, onRetry }: Props & { item: SessionSummary }) {
+function HistoryItem({ item, coachingMode, busy, onOpen, onRetry, onDelete, deleting }: Props & {
+  item: SessionSummary;
+  onDelete: () => void;
+  deleting: boolean;
+}) {
   const open = item.status === "open";
   // The case title names the condition: keep it hidden until the attempt is over (blind practice).
   const showCase = coachingMode || !open;
@@ -70,12 +94,12 @@ function HistoryItem({ item, coachingMode, busy, onOpen, onRetry }: Props & { it
       </div>
       <span className={open ? "badge ok" : "badge"}>{open ? "In progress" : "Ended"}</span>
       {open && resume && (
-        <button className="ghost" disabled={busy} onClick={() => onOpen(item.id, resume)}>
+        <button className="ghost" disabled={busy} onClick={() => onOpen(item)}>
           Continue
         </button>
       )}
       {!open && (
-        <button className="ghost" disabled={busy} onClick={() => onOpen(item.id)} title="Read the transcript and results">
+        <button className="ghost" disabled={busy} onClick={() => onOpen(item)} title="Read the transcript and results">
           Review
         </button>
       )}
@@ -84,6 +108,10 @@ function HistoryItem({ item, coachingMode, busy, onOpen, onRetry }: Props & { it
           ⑂ Fork from last turn
         </button>
       )}
+      <button type="button" className="ghost history-delete" disabled={busy} onClick={onDelete}
+        aria-label={`Delete consultation with ${item.patient_name} from ${when(item.last_activity)}`}>
+        {deleting ? "Deleting…" : "Delete"}
+      </button>
     </li>
   );
 }

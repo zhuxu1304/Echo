@@ -26,6 +26,7 @@ class SessionSummary:
     turns: int
     branch_count: int
     resume_branch_id: str | None
+    review_branch_id: str
     retry_exchange_id: str | None
     last_student_text: str | None
     diagnosis: str | None
@@ -33,12 +34,12 @@ class SessionSummary:
 
 def _activity(head: BranchHead) -> str:
     branch, exchange = head
-    return exchange.created_at if exchange is not None else branch.created_at
+    return max(branch.created_at, exchange.created_at) if exchange is not None else branch.created_at
 
 
 def _is_open(head: BranchHead) -> bool:
     branch, exchange = head
-    return not branch.finished and not (exchange is not None and exchange.walked_out)
+    return not branch.finished and not (exchange and exchange.walked_out and exchange.playback == "full")
 
 
 def _retry_point(head: BranchHead) -> str | None:
@@ -65,6 +66,7 @@ def summarize(session: SessionRecord, heads: tuple[BranchHead, ...]) -> SessionS
         turns=max((ex.depth + 1 for _, ex in heads if ex is not None), default=0),
         branch_count=len(heads),
         resume_branch_id=resume[0].id if resume else None,
+        review_branch_id=latest[0].id,
         retry_exchange_id=None if resume else _retry_point(latest),
         last_student_text=latest_exchange.student_text if latest_exchange else None,
         diagnosis=latest[0].diagnosis,

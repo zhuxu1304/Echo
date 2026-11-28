@@ -1,6 +1,7 @@
 import type {
   BranchDetail,
   BranchView,
+  CasePreview,
   CaseView,
   Comparison,
   DevOptions,
@@ -67,7 +68,7 @@ const post = <T>(path: string, payload: unknown) =>
   request<T>(path, { method: "POST", body: JSON.stringify(payload) });
 
 export const api = {
-  health: () => request<{ status: string; llm_mode: string }>("/api/health"),
+  health: () => request<{ status: string; llm_mode: string; dev_mode_allowed?: boolean }>("/api/health"),
   voiceStatus: () => request<{ available: boolean }>("/api/voice/status"),
   prewarmVoice: () => post<{ warmup_id: string | null }>("/api/voice/prewarm", {}),
   transcribe: (audio: Blob) => binaryRequest<{ text: string }>("/api/voice/transcriptions", audio),
@@ -78,6 +79,7 @@ export const api = {
   listCases: () => request<CaseView[]>("/api/cases"),
   createSession: (overrides: SessionOverrides = {}) => post<SessionView>("/api/sessions", overrides),
   listSessions: (limit = 20) => request<SessionSummary[]>(`/api/sessions?limit=${limit}`),
+  deleteSession: (sessionId: string) => request<void>(`/api/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
   getSession: (sessionId: string) => request<SessionView>(`/api/sessions/${sessionId}`),
   getBranch: (branchId: string) => request<BranchDetail>(`/api/branches/${branchId}`),
   sendMessage: (branchId: string, text: string, awaitPlayback = false, warmupId?: string | null) =>
@@ -99,6 +101,9 @@ export const api = {
   debrief: (branchId: string) => request<Debrief>(`/api/branches/${branchId}/debrief`),
   score: (branchId: string) => request<ScoreCard>(`/api/branches/${branchId}/score`),
   scoreTree: (sessionId: string) => request<ScoreTree>(`/api/sessions/${sessionId}/score-tree`),
+  /** Validate a case YAML; with dryRun=false also add it until the server restarts. */
+  uploadCase: (content: string, dryRun: boolean) =>
+    post<CasePreview>("/api/dev/cases", { content, dry_run: dryRun }),
   devOptions: () => request<DevOptions>("/api/dev/options"),
   godView: (branchId: string) => request<GodView>(`/api/dev/branches/${branchId}/god`),
   usage: (sessionId?: string) =>
@@ -133,6 +138,8 @@ async function speechRequest(path: string, warmupId?: string | null): Promise<Bl
   }
   return response.blob();
 }
+
+export const CASE_TEMPLATE_URL = "/api/dev/cases/template";
 
 export function errorText(err: unknown): string {
   if (err instanceof ApiError || err instanceof Error) return err.message;

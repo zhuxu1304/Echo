@@ -37,6 +37,8 @@ const RESULT_TABS: readonly Tab[] = ["feedback", "score", "history"];
 
 interface Props {
   initial: SessionView;
+  /** Branch to open first, e.g. when continuing a consultation from the chat history. */
+  initialBranchId?: string;
   devMode: boolean;
 }
 
@@ -45,8 +47,8 @@ function moodAt(session: SessionView, exchanges: ExchangeView[]): [number, numbe
   return rel ? [rel.trust_after, rel.rapport_after] : [session.initial_trust, session.initial_rapport];
 }
 
-export default function Workspace({ initial, devMode }: Props) {
-  const ctrl = useSession(initial);
+export default function Workspace({ initial, initialBranchId, devMode }: Props) {
+  const ctrl = useSession(initial, initialBranchId);
   const replay = useReplayAudio();
   const tabs = devMode ? DEV_TABS : STUDENT_TABS;
   const [tab, setTab] = useState<Tab>("transcript");

@@ -62,39 +62,43 @@ class OpenAIVoice:
         emotion: Emotion | None = None,
     ) -> bytes:
         """Buffer and check the Realtime transcript before exposing any audio."""
-        chunks: list[bytes] = []
-        transcripts: list[str] = []
-        completed = False
         voice = "marin" if sex.lower() == "female" else "cedar"
-        try:
-            async with asyncio.timeout(60):
-                async with self.client.realtime.connect(model=self.output_model, max_retries=0) as conn:
-                    await conn.send({"type": "session.update", "session": {
-                        "type": "realtime", "output_modalities": ["audio"],
-                        "audio": {"output": {"format": {"type": "audio/pcm", "rate": 24000}, "voice": voice}},
-                        "instructions": speech_instructions(persona, trust, rapport, emotion)
-                        + f" The patient's age is {age}; use an appropriate adult voice.",
-                    }})
-                    await conn.send({"type": "conversation.item.create", "item": {
-                        "type": "message", "role": "user",
-                        "content": [{"type": "input_text", "text": text}],
-                    }})
-                    await conn.send({"type": "response.create", "response": {"output_modalities": ["audio"]}})
-                    async for event in conn:
-                        if event.type == "response.output_audio.delta":
-                            chunks.append(base64.b64decode(event.delta, validate=True))
-                        elif event.type == "response.output_audio_transcript.done":
-                            transcripts.append(event.transcript)
-                        elif event.type == "error":
-                            raise LLMError("Voice generation failed")
-                        elif event.type == "response.done":
-                            if event.response.status != "completed":
-                                raise LLMError("Voice generation did not complete")
-                            completed = True
-                            break
-        except (APIError, TimeoutError, OSError, ValueError, WebSocketException) as exc:
-            raise LLMError("Voice generation failed") from exc
-        if not completed or not chunks or not transcripts or _words(" ".join(transcripts)) != _words(text):
+        expected_words = _words(text)
+        for _ in range(2):
+            chunks: list[bytes] = []
+            transcripts: list[str] = []
+            completed = False
+            try:
+                async with asyncio.timeout(60):
+                    async with self.client.realtime.connect(model=self.output_model, max_retries=0) as conn:
+                        await conn.send({"type": "session.update", "session": {
+                            "type": "realtime", "output_modalities": ["audio"],
+                            "audio": {"output": {"format": {"type": "audio/pcm", "rate": 24000}, "voice": voice}},
+                            "instructions": speech_instructions(persona, trust, rapport, emotion)
+                            + f" The patient's age is {age}; use an appropriate adult voice.",
+                        }})
+                        await conn.send({"type": "conversation.item.create", "item": {
+                            "type": "message", "role": "user",
+                            "content": [{"type": "input_text", "text": text}],
+                        }})
+                        await conn.send({"type": "response.create", "response": {"output_modalities": ["audio"]}})
+                        async for event in conn:
+                            if event.type == "response.output_audio.delta":
+                                chunks.append(base64.b64decode(event.delta, validate=True))
+                            elif event.type == "response.output_audio_transcript.done":
+                                transcripts.append(event.transcript)
+                            elif event.type == "error":
+                                raise LLMError("Voice generation failed")
+                            elif event.type == "response.done":
+                                if event.response.status != "completed":
+                                    raise LLMError("Voice generation did not complete")
+                                completed = True
+                                break
+            except (APIError, TimeoutError, OSError, ValueError, WebSocketException) as exc:
+                raise LLMError("Voice generation failed") from exc
+            if completed and chunks and transcripts and _words(" ".join(transcripts)) == expected_words:
+                break
+        else:
             raise LLMError("Generated speech did not match the patient reply. Please retry.")
         output = io.BytesIO()
         with wave.open(output, "wb") as wav:

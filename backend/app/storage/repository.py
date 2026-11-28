@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS exchanges (
     record_json TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_branches_session ON branches(session_id);
+CREATE INDEX IF NOT EXISTS idx_exchanges_session ON exchanges(session_id);
 """
 
 
@@ -157,6 +158,47 @@ class Repository:
         if row is None:
             raise NotFoundError(f"Session '{session_id}' not found")
         return SessionRecord(**dict(row))
+
+    def recent_sessions(
+        self, limit: int
+    ) -> tuple[tuple[SessionRecord, tuple[tuple[BranchRecord, ExchangeRecord | None], ...]], ...]:
+        """Sessions with at least one turn, most recently active first, with each branch's head.
+
+        Activity is the newest branch head (or fork) time, so continuing an old
+        consultation moves it back to the top of the chat history.
+        """
+        query = """
+            SELECT s.id, MAX(COALESCE(json_extract(e.record_json, '$.created_at'), b.created_at)) AS active
+            FROM sessions s
+            JOIN branches b ON b.session_id = s.id
+            LEFT JOIN exchanges e ON e.id = b.head_exchange_id
+            GROUP BY s.id
+            HAVING COUNT(e.id) > 0
+            ORDER BY active DESC, s.created_at DESC
+            LIMIT ?
+        """
+        with self._connect() as conn:
+            ids = [r["id"] for r in conn.execute(query, (limit,)).fetchall()]
+            if not ids:
+                return ()
+            marks = ",".join("?" * len(ids))
+            sessions = {
+                r["id"]: SessionRecord(**dict(r))
+                for r in conn.execute(f"SELECT * FROM sessions WHERE id IN ({marks})", ids)
+            }
+            rows = conn.execute(
+                f"SELECT b.*, e.record_json AS head_json FROM branches b"
+                f" LEFT JOIN exchanges e ON e.id = b.head_exchange_id"
+                f" WHERE b.session_id IN ({marks}) ORDER BY b.created_at",
+                ids,
+            ).fetchall()
+        heads: dict[str, list[tuple[BranchRecord, ExchangeRecord | None]]] = {i: [] for i in ids}
+        for row in rows:
+            data = dict(row)
+            head_json = data.pop("head_json")
+            head = ExchangeRecord.model_validate_json(head_json) if head_json else None
+            heads[data["session_id"]].append((BranchRecord(**data), head))
+        return tuple((sessions[i], tuple(heads[i])) for i in ids)
 
     # ---- branches ------------------------------------------------------
 

@@ -241,3 +241,14 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #9ccbb2; outli
 .delta.up { color: var(--accent); }
 .delta.down { color: var(--danger); }
 .tree-final td { border-top: 1px solid var(--border); font-weight: 500; }
+
+/* ---- chat history (start screen) ---- */
+.chat-history { margin: 1.8rem 0 .6rem; padding-top: 1.2rem; border-top: 1px solid #edf0e9; }
+.chat-history h2 { margin: 0 0 .7rem; color: #516c5f; font-size: .9rem; font-weight: 650; }
+.chat-history ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 320px; overflow-y: auto; }
+.history-item { display: flex; align-items: center; gap: .7rem; padding: .7rem .9rem; border: 1px solid #edf0e9; border-radius: 12px; background: #fafbf8; }
+.history-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.history-main strong { color: #3f5b4f; font-size: .85rem; }
+.history-case { color: #84948b; font-weight: 400; }
+.history-main small { color: #9ba99d; font-size: .72rem; }
+.history-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }

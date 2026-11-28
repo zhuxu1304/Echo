@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api";
 import type { DevOptions, SessionOverrides } from "../types";
+import ChatHistory from "./ChatHistory";
 
 interface Props {
   devMode: boolean;
   starting: boolean;
   onStart: (overrides: SessionOverrides) => void;
+  onOpen: (sessionId: string, branchId?: string) => void;
+  onRetry: (sessionId: string, exchangeId: string) => void;
 }
 
 const RANDOM = "";
 
-export default function StartScreen({ devMode, starting, onStart }: Props) {
+export default function StartScreen({ devMode, starting, onStart, onOpen, onRetry }: Props) {
   return (
     <main className="start">
       <section className="case-card">
@@ -22,13 +25,14 @@ export default function StartScreen({ devMode, starting, onStart }: Props) {
           {starting ? "Calling the patient in…" : <>Start consultation <span aria-hidden="true">↗</span></>}
         </button>
         <p className="start-footnote">A safe space to practice. Your patient is AI-generated.</p>
+        <ChatHistory devMode={devMode} busy={starting} onOpen={onOpen} onRetry={onRetry} />
         {devMode && <DevStartOptions starting={starting} onStart={onStart} />}
       </section>
     </main>
   );
 }
 
-function DevStartOptions({ starting, onStart }: Omit<Props, "devMode">) {
+function DevStartOptions({ starting, onStart }: Pick<Props, "starting" | "onStart">) {
   const [options, setOptions] = useState<DevOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [caseId, setCaseId] = useState(RANDOM);

@@ -9,6 +9,7 @@ import type {
   ScoreCard,
   ScoreTree,
   SessionOverrides,
+  SessionSummary,
   SessionView,
   StructuredHistory,
   UsageSummary,
@@ -63,6 +64,7 @@ export const api = {
   speech: (exchangeId: string) => speechRequest(`/api/voice/exchanges/${exchangeId}/speech`),
   listCases: () => request<CaseView[]>("/api/cases"),
   createSession: (overrides: SessionOverrides = {}) => post<SessionView>("/api/sessions", overrides),
+  listSessions: (limit = 20) => request<SessionSummary[]>(`/api/sessions?limit=${limit}`),
   getSession: (sessionId: string) => request<SessionView>(`/api/sessions/${sessionId}`),
   getBranch: (branchId: string) => request<BranchDetail>(`/api/branches/${branchId}`),
   sendMessage: (branchId: string, text: string, awaitPlayback = false) =>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { api, errorText } from "../api";
 import type { ExchangeView } from "../types";
 import type { PatientAvatarHandle } from "./PatientAvatar";
@@ -44,6 +44,8 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
   const [phase, setPhase] = useState<Phase>("idle");
   const phaseRef = useRef<Phase>("idle");
   const [error, setError] = useState("");
+  const [failedPlaybackId, setFailedPlaybackId] = useState<string | null>(null);
+  const hintId = useId();
   const [playingAudio, setPlayingAudio] = useState<HTMLAudioElement | null>(null);
   const [speakingText, setSpeakingText] = useState<string | null>(null);
   const [available, setAvailable] = useState<boolean | null>(null);
@@ -87,6 +89,7 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     callbacks.current.onActiveChange(false);
+    setFailedPlaybackId(null);
     setPhaseSafe("idle");
   };
 
@@ -105,12 +108,15 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
         cancelAudio.current = () => { player.pause(); reject(new Error("Playback stopped.")); };
         setPhaseSafe("speaking");
         if (mounted.current) setSpeakingText(exchange.patient_text);
-        void player.play().then(() => { if (mounted.current) setPlayingAudio(player); }).catch(() => reject(new Error("Playback was blocked. Press Listen again to retry.")));
+        void player.play().then(() => { if (mounted.current) setPlayingAudio(player); }).catch(reject);
       });
       if (!active.current || run !== turnId.current) return;
       const completed = await callbacks.current.onComplete(exchange.id);
       if (!completed) throw new Error("Could not confirm playback. Please try again.");
-      if (active.current && run === turnId.current) setPhaseSafe("ready");
+      if (active.current && run === turnId.current) {
+        setFailedPlaybackId(null);
+        setPhaseSafe("ready");
+      }
     } finally {
       cancelAudio.current = null;
       if (mounted.current) { setPlayingAudio(null); setSpeakingText(null); }
@@ -123,6 +129,12 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
   const handleFailure = (err: unknown, run: number) => {
     if (!mounted.current || run !== turnId.current) return;
     setError(errorText(err));
+    setPhaseSafe("ready");
+  };
+
+  const handlePlaybackFailure = (exchangeId: string, run: number) => {
+    if (!mounted.current || run !== turnId.current) return;
+    setFailedPlaybackId(exchangeId);
     setPhaseSafe("ready");
   };
 
@@ -180,7 +192,7 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
           const exchange = await callbacks.current.onSend(text);
           if (!exchange) throw new Error("The question could not be sent. Please try again.");
           if (!active.current || run !== turnId.current) return;
-          await playResponse(exchange, run);
+          await playResponse(exchange, run).catch(() => handlePlaybackFailure(exchange.id, run));
         })().catch((err) => handleFailure(err, run));
       };
       recording.start();
@@ -205,25 +217,25 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
 
   // The patient stands up and leaves once the last line has been heard (or read).
   const busySpeaking = phase === "speaking" || phase === "preparing" || phase === "thinking" || replaying;
-  const [departed, setDeparted] = useState(ended);
+  const [departed, setDeparted] = useState(ended && !pending);
   useEffect(() => {
     if (!ended) { setDeparted(false); return; }
-    if (busySpeaking) return;
+    if (busySpeaking || pending) return;
     const leave = setTimeout(() => setDeparted(true), DEPART_DELAY_MS);
     return () => clearTimeout(leave);
-  }, [ended, busySpeaking]);
+  }, [ended, busySpeaking, pending]);
 
   // After the walk-out line has been heard there is nobody left to talk to.
   useEffect(() => {
-    if ((ended || finished) && phase === "ready") stop();
-  }, [ended, finished, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+    if ((finished || (ended && !pending)) && phase === "ready") stop();
+  }, [ended, finished, pending, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const replay = () => {
     if (!pending || !active.current || phaseRef.current !== "ready") return;
     void avatar.current?.activateAudio().catch(() => {});
     setError("");
     const run = ++turnId.current;
-    void playResponse(pending, run).catch((err) => handleFailure(err, run));
+    void playResponse(pending, run).catch(() => handlePlaybackFailure(pending.id, run));
   };
 
   const displayPhase: Phase = replaying && phase === "idle" ? "speaking" : textPending && phase === "idle" ? "thinking" : phase;
@@ -231,10 +243,15 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
   const patientLine = speakingText ?? (captionExchange?.playback === "full" && !textPending ? captionExchange.patient_text : null);
   const captionAudio = playingAudio ?? replayAudio;
   const leaving = departed;
-  const hint = error || (finished && !ended ? "Consultation finished. Retry from any turn in the transcript." :
-    ended ? `${patientName} has left the consultation.` : available === false ? "Voice needs OPENAI_API_KEY on the server; typing still works." :
+  const canReplay = pending !== null && phase === "ready";
+  const playbackFailed = canReplay && pending.id === failedPlaybackId;
+  const retryingPlayback = phase === "preparing" && pending !== null && pending.id === failedPlaybackId;
+  const hint = playbackFailed ? "Something went wrong. A connection or voice service issue may have interrupted playback. Try again, or read the reply in the transcript." :
+    error || (finished && !ended ? "Consultation finished. Retry from any turn in the transcript." :
+    ended && !pending ? `${patientName} has left the consultation.` : available === false ? "Voice needs OPENAI_API_KEY on the server; typing still works." :
     replaying && phase === "idle" ? "Replaying an earlier answer." :
-    pending ? "The last answer was not fully played. Listen again, or read it in the transcript." :
+    pending && phase === "idle" ? "Start voice to listen again, or read the reply in the transcript." :
+    canReplay ? "The last answer was not fully played. Listen again, or read it in the transcript." :
     phase === "idle" ? "Type a question, or start voice and hold the microphone while you speak." :
     phase === "ready" ? "Hold the microphone (or Space) while you speak; release to send." :
     phase === "recording" ? "Release to send your question." : phaseLabel[displayPhase] + "…");
@@ -267,12 +284,14 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
     <div className="dock">
       <div className="dock-voice">
         {phase === "idle" ? (
-          <button type="button" className="dock-start" disabled={available !== true || replaying || ended || finished || Boolean(textPending)}
+          <button type="button" className="dock-start" disabled={available !== true || replaying || (ended && !pending) || finished || Boolean(textPending)}
             title={available === false ? "Voice is unavailable on this server" : undefined} onClick={() => void start()}>
             <MicIcon /> Start voice
           </button>
-        ) : pending && phase === "ready" ? (
-          <button type="button" className="dock-start" onClick={replay}>Listen again</button>
+        ) : canReplay || retryingPlayback ? (
+          <button type="button" className="dock-start" disabled={retryingPlayback} aria-describedby={playbackFailed ? hintId : undefined} onClick={replay}>
+            {retryingPlayback ? "Trying again…" : playbackFailed ? "Try again" : "Listen again"}
+          </button>
         ) : (
           <button type="button" className="dock-talk" aria-label={phase === "recording" ? "Release to send" : "Hold to talk"}
             disabled={phase !== "ready" && phase !== "recording"}
@@ -284,7 +303,7 @@ export default function VoiceConversation({ patientName, caseId, replaying, repl
         {phase !== "idle" && <button type="button" className="dock-stop" onClick={stop}>End voice</button>}
       </div>
       <div className="dock-text">{composer}</div>
-      <p className={error ? "dock-hint dock-error" : "dock-hint"} role={error ? "alert" : undefined}>
+      <p id={hintId} className={error || playbackFailed ? "dock-hint dock-error" : "dock-hint"} role={error || playbackFailed ? "alert" : undefined}>
         {hint}<span className="dock-disclosure"> · Patient voice is AI-generated; audio is not saved.</span>
       </p>
     </div>

@@ -1,0 +1,19 @@
+# secrets
+.env
+backend/.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+backend/var/
+
+# node
+node_modules/
+frontend/dist/
+
+# os / editor
+.DS_Store
+.claude/settings.local.json

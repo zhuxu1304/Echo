@@ -1,0 +1,599 @@
+# Fictional teaching case: new-onset type 2 diabetes (history only).
+# All persons and details are invented. Must be reviewed by a medical mentor.
+
+id: type2_diabetes_01
+title: "Always thirsty"
+summary: >
+  52-year-old office administrator with two months of polydipsia, polyuria,
+  nocturia, fatigue, blurred vision, unintended weight loss and recurrent
+  thrush. Risk factors: obesity, previous gestational diabetes, hypertension,
+  strong family history, inactivity. No features of acute decompensation.
+working_diagnosis: "Suspected new-onset type 2 diabetes mellitus (to be confirmed by blood tests)"
+
+evidence:
+  - >
+    Classic symptoms of hyperglycaemia are polyuria, polydipsia and weight
+    loss (sometimes with polyphagia and blurred vision). Diagnosis requires
+    laboratory confirmation (HbA1c >= 6.5%, fasting glucose >= 126 mg/dl, 2-h
+    OGTT >= 200 mg/dl, or random glucose >= 200 mg/dl with classic symptoms).
+    Source: American Diabetes Association, Standards of Care in Diabetes -
+    2025, Section 2 (Diabetes Care 2025;48(Suppl. 1)).
+  - >
+    Risk factors used (ADA risk-based testing): BMI >= 25 (here ~34), first-
+    degree relative with diabetes, history of gestational diabetes,
+    hypertension, physical inactivity. Women with previous GDM need lifelong
+    testing at least every 3 years - here missed.
+  - >
+    Recurrent genital candidiasis, slow wound healing and early neuropathic
+    tingling are plausible consequences of undiagnosed hyperglycaemia.
+    Pertinent negatives exclude acute decompensation (DKA/HHS: abdominal pain,
+    vomiting, confusion, rapid breathing) and a UTI as the cause of frequency.
+    This case covers history-taking only; no lab values are part of it.
+
+patient:
+  name: "Angela Hofmann"
+  age: 52
+  sex: female
+  setting: "General practice, first consultation about these symptoms"
+
+sections:
+  - "Presenting complaint"
+  - "History of presenting complaint"
+  - "Associated symptoms & systems review"
+  - "Past medical history"
+  - "Gynaecological history"
+  - "Medications & allergies"
+  - "Family history"
+  - "Social history"
+  - "Patient perspective (ICE)"
+
+topics:
+  - id: visit
+    label: "Reason for attending"
+    section: "Presenting complaint"
+    description: "Why NOW: what prompted the visit today. NOT the open opener 'What brings you in today?' (that is 'open')."
+    keywords: ["why now", "why today", "decide to come"]
+    subtopics:
+      - id: visit.reason
+        label: "Why now"
+        description: "What made the patient decide to come now"
+        keywords: ["why now", "why today", "decide to come", "prompted"]
+
+  - id: symptoms
+    label: "Main symptoms"
+    section: "History of presenting complaint"
+    description: "General questions about the main symptoms (tell me more)"
+    keywords: ["tell me more", "symptoms", "describe"]
+    subtopics:
+      - id: symptoms.thirst
+        label: "Thirst"
+        description: "Feeling thirsty, dry mouth"
+        keywords: ["thirst", "dry mouth"]
+      - id: symptoms.fluid
+        label: "Fluid intake"
+        description: "How much they drink per day"
+        keywords: ["how much do you drink", "litres", "liters", "glasses"]
+      - id: symptoms.urination
+        label: "Urination"
+        description: "Passing urine more often or in larger amounts"
+        keywords: ["urine", "wee", "toilet", "pee", "waterworks"]
+      - id: symptoms.nocturia
+        label: "Night-time urination"
+        description: "Getting up at night to pass urine"
+        keywords: ["at night", "night-time", "get up"]
+      - id: symptoms.onset
+        label: "Onset"
+        description: "When the symptoms started and how they developed"
+        keywords: ["when did", "how long", "first notice", "since when"]
+      - id: symptoms.fatigue
+        label: "Tiredness"
+        description: "Fatigue, low energy"
+        keywords: ["tired", "fatigue", "energy", "exhausted"]
+      - id: symptoms.vision
+        label: "Vision"
+        description: "Blurred vision or other eyesight changes"
+        keywords: ["vision", "eyes", "blurr", "see"]
+      - id: symptoms.weight
+        label: "Weight change"
+        description: "Recent weight loss or gain"
+        keywords: ["weight loss", "lost weight", "weight change", "lost any weight"]
+
+  - id: assoc
+    label: "Associated symptoms"
+    section: "Associated symptoms & systems review"
+    description: "Broad questions about other symptoms"
+    keywords: ["other symptoms", "anything else", "along with"]
+    subtopics:
+      - id: assoc.infections
+        label: "Infections"
+        description: "Recurrent infections, including genital thrush or urinary infections"
+        keywords: ["infection", "thrush", "itch", "yeast"]
+      - id: assoc.skin
+        label: "Wound healing"
+        description: "Cuts or wounds healing slowly, skin problems"
+        keywords: ["heal", "cut", "wound", "skin"]
+      - id: assoc.feet
+        label: "Feet"
+        description: "Tingling, numbness or pain in the feet"
+        keywords: ["feet", "foot", "tingling", "numb", "pins and needles"]
+      - id: assoc.acute
+        label: "Acute warning signs"
+        description: "Abdominal pain, vomiting, confusion, rapid or deep breathing"
+        keywords: ["tummy pain", "abdominal", "vomit", "confus", "breathing fast"]
+      - id: assoc.cardiac
+        label: "Chest / breathing"
+        description: "Chest pain or breathlessness"
+        keywords: ["chest pain", "breathless", "short of breath"]
+      - id: assoc.other
+        label: "Other systems"
+        description: "Any other problems: fever, cough, bowel changes, pain passing urine"
+        keywords: ["fever", "cough", "bowel", "burning", "any other problems"]
+
+  - id: pmh
+    label: "Past medical history"
+    section: "Past medical history"
+    description: "Broad questions about previous illnesses or health problems"
+    keywords: ["medical history", "health problems", "conditions", "illnesses"]
+    subtopics:
+      - id: pmh.conditions
+        label: "Known conditions"
+        description: "Diagnosed long-term conditions such as high blood pressure"
+        keywords: ["blood pressure", "hypertension", "diagnosed with"]
+      - id: pmh.gdm
+        label: "Diabetes in pregnancy"
+        description: "Raised blood sugar or diabetes during a pregnancy"
+        keywords: ["pregnancy diabetes", "gestational", "sugar when you were pregnant"]
+      - id: pmh.cholesterol
+        label: "Cholesterol"
+        description: "Cholesterol or blood fats"
+        keywords: ["cholesterol", "lipids"]
+      - id: pmh.surgery
+        label: "Operations / hospital stays"
+        description: "Previous operations or admissions to hospital"
+        keywords: ["operation", "surgery", "hospital"]
+      - id: pmh.checkups
+        label: "Previous checks"
+        description: "Last blood sugar test or health check"
+        keywords: ["blood test", "check-up", "checkup", "sugar test", "last checked"]
+
+  - id: gyn
+    label: "Gynaecological history"
+    section: "Gynaecological history"
+    description: "Broad questions about periods, menopause, pregnancies"
+    keywords: ["gynaecolog", "women's health"]
+    subtopics:
+      - id: gyn.menopause
+        label: "Menopause"
+        description: "Periods, menopause, hot flushes"
+        keywords: ["period", "menopause", "hot flush"]
+      - id: gyn.pregnancies
+        label: "Pregnancies"
+        description: "Number of pregnancies and children, deliveries"
+        keywords: ["pregnancies", "children", "births", "deliver"]
+
+  - id: meds
+    label: "Medications"
+    section: "Medications & allergies"
+    description: "Broad question whether they take any medication"
+    keywords: ["medication", "medicine", "tablets", "pills"]
+    subtopics:
+      - id: meds.current
+        label: "Regular medication"
+        description: "Regular prescribed tablets"
+        keywords: ["regular", "prescribed", "every day", "blood pressure tablet"]
+      - id: meds.name
+        label: "Name and dose"
+        description: "What the medication is called and its dose"
+        keywords: ["called", "name", "dose", "milligram"]
+      - id: meds.adherence
+        label: "Adherence"
+        description: "Whether they take it regularly"
+        keywords: ["forget", "miss", "regularly", "remember to take"]
+      - id: meds.otc
+        label: "Over-the-counter / supplements"
+        description: "Supplements or non-prescribed medicines"
+        keywords: ["over the counter", "supplement", "vitamin", "anything else you take"]
+
+  - id: allergy
+    label: "Allergies"
+    section: "Medications & allergies"
+    description: "Allergies to medicines or anything else"
+    keywords: ["allerg"]
+    subtopics:
+      - id: allergy.drugs
+        label: "Drug allergies"
+        description: "Allergies or reactions to medicines"
+        keywords: ["allerg", "reaction"]
+
+  - id: family
+    label: "Family history"
+    section: "Family history"
+    description: "Broad questions about illnesses in the family"
+    keywords: ["family", "relatives", "run in the family"]
+    subtopics:
+      - id: family.diabetes
+        label: "Diabetes in family"
+        description: "Diabetes in parents or siblings"
+        keywords: ["diabetes in the family", "mother", "mum", "brother", "sugar"]
+      - id: family.other
+        label: "Other family illnesses"
+        description: "Heart disease or other illnesses in relatives"
+        keywords: ["father", "dad", "heart attack", "heart disease"]
+
+  - id: smoking
+    label: "Smoking"
+    section: "Social history"
+    description: "Questions about smoking or tobacco"
+    keywords: ["smoke", "smoking", "cigarette", "tobacco"]
+    subtopics:
+      - id: smoking.status
+        label: "Smoking status"
+        description: "Whether they smoke or ever smoked"
+        keywords: ["do you smoke", "ever smoked", "smoker"]
+
+  - id: alcohol
+    label: "Alcohol"
+    section: "Social history"
+    description: "Questions about drinking alcohol"
+    keywords: ["alcohol", "wine", "beer"]
+    subtopics:
+      - id: alcohol.status
+        label: "Drinking"
+        description: "Whether and how much alcohol they drink"
+        keywords: ["drink alcohol", "how much alcohol"]
+
+  - id: lifestyle
+    label: "Lifestyle"
+    section: "Social history"
+    description: "Broad questions about lifestyle, diet, activity"
+    keywords: ["lifestyle"]
+    subtopics:
+      - id: lifestyle.drinks
+        label: "What they drink"
+        description: "Which drinks they use to quench their thirst (water, juice, soft drinks)"
+        keywords: ["what do you drink", "juice", "cola", "soft drink", "fizzy"]
+      - id: lifestyle.diet
+        label: "Diet"
+        description: "What they usually eat"
+        keywords: ["diet", "eat", "food", "snack"]
+      - id: lifestyle.exercise
+        label: "Physical activity"
+        description: "Exercise and activity levels"
+        keywords: ["exercise", "sport", "active", "walk"]
+      - id: lifestyle.weight
+        label: "Weight"
+        description: "Body weight and how it has changed over the years"
+        keywords: ["weigh", "kilos", "your weight"]
+
+  - id: social
+    label: "Social circumstances"
+    section: "Social history"
+    description: "Broad questions about work and home life"
+    keywords: ["home life", "social situation", "about yourself"]
+    subtopics:
+      - id: social.occupation
+        label: "Occupation"
+        description: "What they do for work"
+        keywords: ["work", "job", "occupation", "do for a living"]
+      - id: social.living
+        label: "Home situation"
+        description: "Who they live with"
+        keywords: ["live with", "at home", "married", "husband"]
+      - id: social.driving
+        label: "Driving"
+        description: "Whether they drive"
+        keywords: ["drive", "driving", "car"]
+
+  - id: ice
+    label: "Patient perspective"
+    section: "Patient perspective (ICE)"
+    description: "Broad questions about the patient's own view of the problem"
+    keywords: ["how do you feel about"]
+    subtopics:
+      - id: ice.ideas
+        label: "Ideas"
+        description: "What the patient thinks is causing it"
+        keywords: ["what do you think", "cause", "think it is", "any ideas"]
+      - id: ice.concerns
+        label: "Concerns"
+        description: "What worries the patient about it"
+        keywords: ["worried", "worry", "concern", "afraid", "scared"]
+      - id: ice.expectations
+        label: "Expectations"
+        description: "What the patient hopes for from today's visit"
+        keywords: ["hoping", "expect", "what would you like", "hope to get"]
+
+facts:
+  - id: visit_reason
+    topic: visit.reason
+    level: L0
+    weight: 2
+    # The reason for attending names both complaints, so it implies them.
+    requires: [sx_thirst, sx_vision]
+    statement: "Attends because of blurred vision at work; a colleague suggested her constant thirst might be diabetes."
+    lay: "My eyes keep going blurry at work, and a colleague said being this thirsty could be diabetes."
+
+  - id: sx_thirst
+    topic: symptoms.thirst
+    level: L1
+    weight: 3
+    statement: "Constantly thirsty with a dry mouth."
+    lay: "I'm thirsty all the time. My mouth is always dry."
+  - id: sx_fluid
+    topic: symptoms.fluid
+    level: L2
+    weight: 2
+    requires: [sx_thirst]
+    statement: "Drinks about four litres a day."
+    lay: "Probably four litres a day. I always have a bottle with me."
+  - id: sx_urination
+    topic: symptoms.urination
+    level: L1
+    weight: 3
+    statement: "Passing urine much more often and in large amounts."
+    lay: "I'm on the toilet all the time, and it's a lot."
+  - id: sx_nocturia
+    topic: symptoms.nocturia
+    level: L2
+    weight: 3
+    statement: "Gets up about three times a night to pass urine."
+    lay: "Three times a night, at least."
+  - id: sx_onset
+    topic: symptoms.onset
+    level: L2
+    weight: 2
+    statement: "Symptoms began about two months ago and have slowly increased."
+    lay: "About two months. It's crept up slowly."
+  - id: sx_fatigue
+    topic: symptoms.fatigue
+    level: L1
+    weight: 2
+    statement: "Feels tired and drained most days."
+    lay: "I'm exhausted most days."
+  - id: sx_vision
+    topic: symptoms.vision
+    level: L2
+    weight: 2
+    statement: "Intermittent blurred vision, especially reading the screen in the afternoon."
+    lay: "Things go blurry, mostly in the afternoon when I'm at the screen."
+  - id: sx_weight
+    topic: symptoms.weight
+    level: L2
+    weight: 3
+    statement: "Lost about 3 kg in two months without trying, despite eating normally."
+    lay: "I've actually lost about three kilos without trying. I'm eating the same."
+
+  - id: assoc_thrush
+    topic: assoc.infections
+    level: L2
+    weight: 3
+    statement: "Two episodes of vaginal thrush in the last three months; no urinary infections."
+    lay: "I've had thrush twice in the last three months."
+  - id: assoc_skin
+    topic: assoc.skin
+    level: L2
+    weight: 1
+    statement: "A small cut on her finger took weeks to heal."
+    lay: "A little cut on my finger took weeks to heal."
+  - id: assoc_feet
+    topic: assoc.feet
+    level: L2
+    weight: 2
+    statement: "Occasional tingling in both feet at night for a few weeks."
+    lay: "Sometimes my feet tingle at night, both of them. For a few weeks now."
+  - id: assoc_acute
+    topic: assoc.acute
+    level: L2
+    weight: 3
+    statement: "No abdominal pain, vomiting, confusion or rapid breathing."
+    lay: "No tummy pain, no sickness. I feel tired, but my head's clear."
+  - id: assoc_cardiac
+    topic: assoc.cardiac
+    level: L2
+    weight: 1
+    statement: "No chest pain or breathlessness."
+    lay: "No, no chest pain, breathing's fine."
+  - id: assoc_other
+    topic: assoc.other
+    level: L1
+    weight: 2
+    statement: "No fever, cough, bowel changes, or pain or burning when passing urine."
+    lay: "No fever, nothing like that. It doesn't burn when I pee."
+
+  - id: pmh_hypertension
+    topic: pmh.conditions
+    level: L1
+    weight: 3
+    statement: "High blood pressure for four years."
+    lay: "High blood pressure, for about four years."
+  - id: pmh_gdm
+    topic: pmh.gdm
+    level: L2
+    weight: 3
+    statement: "Gestational diabetes in her second pregnancy, about 20 years ago, managed with diet."
+    lay: "Actually, yes, with my second baby they said my sugar was high. I had to watch my diet."
+  - id: pmh_cholesterol
+    topic: pmh.cholesterol
+    level: L2
+    weight: 2
+    statement: "Told her cholesterol was raised three years ago; not treated."
+    lay: "They said it was a bit high three years ago. Nothing came of it."
+  - id: pmh_surgery
+    topic: pmh.surgery
+    level: L2
+    weight: 1
+    statement: "Two caesarean sections; no other operations."
+    lay: "Two caesareans. Nothing else."
+  - id: pmh_checkups
+    topic: pmh.checkups
+    level: L2
+    weight: 2
+    statement: "No blood sugar test in at least three years; skipped her last health check."
+    lay: "Not for years, honestly. I skipped my last check-up."
+
+  - id: gyn_menopause
+    topic: gyn.menopause
+    level: L2
+    weight: 1
+    statement: "Periods stopped at age 50; occasional hot flushes."
+    lay: "My periods stopped two years ago. Hot flushes now and then."
+  - id: gyn_pregnancies
+    topic: gyn.pregnancies
+    level: L2
+    weight: 1
+    statement: "Two children, now 24 and 20, both delivered by caesarean section."
+    lay: "Two, they're 24 and 20 now. Both caesareans."
+
+  - id: meds_current
+    topic: meds.current
+    level: L1
+    weight: 2
+    statement: "Takes one tablet for blood pressure every morning."
+    lay: "One tablet for my blood pressure in the morning."
+  - id: meds_name
+    topic: meds.name
+    level: L2
+    weight: 1
+    requires: [meds_current]
+    statement: "Ramipril 5 mg once daily."
+    lay: "Ramipril, five milligrams."
+  - id: meds_adherence
+    topic: meds.adherence
+    level: L2
+    weight: 1
+    requires: [meds_current]
+    statement: "Takes it regularly."
+    lay: "Every day, I don't forget."
+  - id: meds_otc
+    topic: meds.otc
+    level: L2
+    weight: 1
+    statement: "Vitamin D in winter; no other medicines."
+    lay: "Vitamin D in the winter. That's all."
+
+  - id: allergy_none
+    topic: allergy.drugs
+    level: L1
+    weight: 1
+    statement: "No known drug allergies."
+    lay: "No allergies."
+
+  - id: family_diabetes
+    topic: family.diabetes
+    level: L2
+    weight: 3
+    statement: "Mother has type 2 diabetes, now on insulin; her brother was diagnosed with diabetes last year."
+    lay: "My mum has diabetes, she's on insulin now. And my brother got diagnosed last year."
+  - id: family_other
+    topic: family.other
+    level: L2
+    weight: 1
+    statement: "Father had a heart attack at 70 and is alive."
+    lay: "My dad had a heart attack at seventy. He's alright now."
+
+  - id: smoking_status
+    topic: smoking.status
+    level: L1
+    weight: 1
+    statement: "Has never smoked."
+    lay: "No, never."
+
+  - id: alcohol_status
+    topic: alcohol.status
+    level: L1
+    weight: 1
+    statement: "A glass of wine on Saturdays."
+    lay: "A glass of wine on a Saturday."
+
+  - id: lifestyle_drinks
+    topic: lifestyle.drinks
+    level: L2
+    weight: 2
+    statement: "Quenches her thirst mostly with orange juice and regular cola."
+    lay: "Mostly orange juice, and cola. Water's so boring."
+  - id: lifestyle_diet
+    topic: lifestyle.diet
+    level: L2
+    weight: 1
+    statement: "Snacks and sweets at the office; irregular meals."
+    lay: "Lots of snacking at the office, to be honest. Biscuits, sweets."
+  - id: lifestyle_exercise
+    topic: lifestyle.exercise
+    level: L2
+    weight: 2
+    statement: "Desk job; no regular exercise."
+    lay: "I sit at a desk all day. Exercise... not really."
+  - id: lifestyle_weight
+    topic: lifestyle.weight
+    level: L2
+    weight: 2
+    statement: "Now about 92 kg at 1.65 m (BMI ~34), down from 95 kg two months ago; had gained weight gradually over ten years."
+    lay: "About 92 kilos now. I'd crept up over the years."
+
+  - id: social_job
+    topic: social.occupation
+    level: L1
+    weight: 1
+    statement: "Office administrator at a logistics company; desk job."
+    lay: "I'm an office administrator, logistics company."
+  - id: social_living
+    topic: social.living
+    level: L1
+    weight: 1
+    statement: "Lives with her husband, Thomas; children have moved out."
+    lay: "With my husband, Thomas. The kids have moved out."
+  - id: social_driving
+    topic: social.driving
+    level: L2
+    weight: 1
+    statement: "Drives 30 minutes to work each day."
+    lay: "I drive to work, half an hour."
+
+  - id: ice_ideas
+    topic: ice.ideas
+    level: L1
+    weight: 2
+    statement: "Thinks the thirst comes from the menopause or the warm office, and that drinking so much is why she passes so much urine."
+    lay: "I thought it was the menopause, or the office being so warm. And I drink so much, so of course I'm on the toilet."
+  - id: ice_concern_insulin
+    topic: ice.concerns
+    level: L2
+    weight: 2
+    statement: "Afraid of needing insulin injections like her mother."
+    lay: "If it's diabetes... I don't want to end up injecting like my mum."
+  - id: ice_expectations
+    topic: ice.expectations
+    level: L2
+    weight: 2
+    statement: "Wants a blood test to find out what is going on; hopes it is not diabetes."
+    lay: "I'd like a blood test, I suppose. And I'm hoping it's not diabetes."
+
+persona_overrides:
+  downplayer:
+    level_overrides:
+      ice_concern_insulin: L3
+      sx_weight: L3
+    lay_overrides:
+      sx_thirst: "Bit thirsty lately. It's warm in the office."
+      visit_reason: "Eyes are a bit blurry. Colleague nagged me to come."
+  anxious:
+    level_overrides:
+      ice_concern_insulin: L0
+      family_diabetes: L1
+    volunteer_triggers:
+      ice_concern_insulin: [symptoms, family]
+    lay_overrides:
+      ice_concern_insulin: "My mum has to inject insulin every day. I'm terrified that's going to be me."
+  embarrassed:
+    level_overrides:
+      assoc_thrush: L3
+      lifestyle_weight: L3
+    lay_overrides:
+      assoc_thrush: "Um... I've had... thrush. Twice. Sorry, it's embarrassing."
+      lifestyle_drinks: "Um, mostly juice... and cola. I know, I know."
+  skeptic:
+    level_overrides:
+      pmh_checkups: L3
+  impatient:
+    lay_overrides:
+      visit_reason: "Blurry vision at work, always thirsty. Colleague said diabetes. Can we check?"

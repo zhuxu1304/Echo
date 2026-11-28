@@ -1,0 +1,175 @@
+"""HTTP routes."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+
+from app.analysis.compare import Comparison, compare_branches
+from app.analysis.history import StructuredHistory, structured_history
+from app.analysis.scoring import ScoreCard, score_branch
+from app.api import schemas
+from app.case.models import Case
+from app.engine.draw import DrawError, DrawOverrides, draw_session
+from app.engine.pipeline import PipelineComponents, PipelineConfig, run_turn
+from app.storage.repository import BranchRecord, InvalidForkError, NotFoundError, Repository
+
+
+@dataclass
+class AppContainer:
+    cases: dict[str, Case]
+    repo: Repository
+    components: PipelineComponents
+    config: PipelineConfig
+    llm_mode: str
+    dev_mode_allowed: bool = True
+    _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
+
+    def lock_for(self, branch_id: str) -> asyncio.Lock:
+        return self._locks.setdefault(branch_id, asyncio.Lock())
+
+    def case(self, case_id: str) -> Case:
+        if case_id not in self.cases:
+            raise NotFoundError(f"Case '{case_id}' not found")
+        return self.cases[case_id]
+
+
+def get_container(request: Request) -> AppContainer:
+    return request.app.state.container
+
+
+router = APIRouter(prefix="/api")
+
+
+@router.get("/health")
+def health(c: AppContainer = Depends(get_container)) -> dict[str, str]:
+    return {"status": "ok", "llm_mode": c.llm_mode}
+
+
+@router.get("/cases", response_model=list[schemas.CaseView])
+def list_cases(c: AppContainer = Depends(get_container)) -> list[schemas.CaseView]:
+    return [schemas.case_view(case) for case in c.cases.values()]
+
+
+@router.post("/sessions", response_model=schemas.SessionView, status_code=status.HTTP_201_CREATED)
+def create_session(
+    body: schemas.CreateSessionRequest | None = None, c: AppContainer = Depends(get_container)
+) -> schemas.SessionView:
+    """Draws case, persona and initial trust/rapport at random unless overridden (dev mode)."""
+    body = body or schemas.CreateSessionRequest()
+    if body.has_overrides() and not c.dev_mode_allowed:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Overrides require developer mode")
+    if body.case_id is not None:
+        c.case(body.case_id)  # 404 for unknown case
+    overrides = DrawOverrides(
+        case_id=body.case_id,
+        persona_id=body.persona_id,
+        initial_trust=body.initial_trust,
+        initial_rapport=body.initial_rapport,
+        seed=body.seed,
+    )
+    try:
+        drawn = draw_session(c.cases, overrides)
+    except DrawError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    session, branch = c.repo.create_session(
+        drawn.case_id, drawn.persona_id, (drawn.initial_trust, drawn.initial_rapport), drawn.seed
+    )
+    return schemas.session_view(c.case(drawn.case_id), session, (branch,))
+
+
+@router.get("/sessions/{session_id}", response_model=schemas.SessionView)
+def get_session(session_id: str, c: AppContainer = Depends(get_container)) -> schemas.SessionView:
+    session = c.repo.get_session(session_id)
+    return schemas.session_view(c.case(session.case_id), session, c.repo.list_branches(session_id))
+
+
+def _branch_detail(c: AppContainer, branch: BranchRecord) -> schemas.BranchDetail:
+    session = c.repo.get_session(branch.session_id)
+    case = c.case(session.case_id)
+    path = c.repo.get_path(branch.head_exchange_id)
+    return schemas.BranchDetail(
+        **schemas.branch_view(branch).model_dump(),
+        exchanges=[
+            schemas.exchange_view(case, session.persona_id, ex, i + 1) for i, ex in enumerate(path)
+        ],
+    )
+
+
+@router.get("/branches/{branch_id}", response_model=schemas.BranchDetail)
+def get_branch(branch_id: str, c: AppContainer = Depends(get_container)) -> schemas.BranchDetail:
+    return _branch_detail(c, c.repo.get_branch(branch_id))
+
+
+@router.post(
+    "/branches/{branch_id}/messages",
+    response_model=schemas.ExchangeView,
+    status_code=status.HTTP_201_CREATED,
+)
+async def post_message(
+    branch_id: str, body: schemas.MessageRequest, c: AppContainer = Depends(get_container)
+) -> schemas.ExchangeView:
+    async with c.lock_for(branch_id):
+        branch = c.repo.get_branch(branch_id)
+        session = c.repo.get_session(branch.session_id)
+        case = c.case(session.case_id)
+        persona = case.persona(session.persona_id)
+        path = c.repo.get_path(branch.head_exchange_id)
+        outcome = await run_turn(
+            case, persona, path, body.text, c.components, c.config, initial=session.initial
+        )
+        record = c.repo.append_exchange(branch, body.text, outcome, depth=len(path))
+    return schemas.exchange_view(case, session.persona_id, record, len(path) + 1)
+
+
+@router.post(
+    "/sessions/{session_id}/fork",
+    response_model=schemas.BranchView,
+    status_code=status.HTTP_201_CREATED,
+)
+def fork(
+    session_id: str, body: schemas.ForkRequest, c: AppContainer = Depends(get_container)
+) -> schemas.BranchView:
+    c.repo.get_session(session_id)
+    exchange = c.repo.get_exchange(body.exchange_id)
+    name = body.name or f"Retry from turn {exchange.depth + 1}"
+    branch = c.repo.fork_branch(session_id, body.exchange_id, name)
+    return schemas.branch_view(branch)
+
+
+@router.get("/sessions/{session_id}/compare", response_model=Comparison)
+def compare(
+    session_id: str,
+    a: str = Query(min_length=1, max_length=64),
+    b: str = Query(min_length=1, max_length=64),
+    c: AppContainer = Depends(get_container),
+) -> Comparison:
+    session = c.repo.get_session(session_id)
+    branch_a, branch_b = c.repo.get_branch(a), c.repo.get_branch(b)
+    if branch_a.session_id != session_id or branch_b.session_id != session_id:
+        raise InvalidForkError("Both branches must belong to this session")
+    return compare_branches(
+        c.case(session.case_id),
+        (branch_a.id, branch_a.name, c.repo.get_path(branch_a.head_exchange_id)),
+        (branch_b.id, branch_b.name, c.repo.get_path(branch_b.head_exchange_id)),
+    )
+
+
+@router.get("/branches/{branch_id}/score", response_model=ScoreCard)
+def score(branch_id: str, c: AppContainer = Depends(get_container)) -> ScoreCard:
+    branch = c.repo.get_branch(branch_id)
+    session = c.repo.get_session(branch.session_id)
+    path = c.repo.get_path(branch.head_exchange_id)
+    return score_branch(c.case(session.case_id), path, session.initial)
+
+
+@router.get("/branches/{branch_id}/history", response_model=StructuredHistory)
+def history(
+    branch_id: str, reveal: bool = False, c: AppContainer = Depends(get_container)
+) -> StructuredHistory:
+    branch = c.repo.get_branch(branch_id)
+    session = c.repo.get_session(branch.session_id)
+    path = c.repo.get_path(branch.head_exchange_id)
+    return structured_history(c.case(session.case_id), path, reveal=reveal)

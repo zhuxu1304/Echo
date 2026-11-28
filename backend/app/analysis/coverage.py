@@ -34,6 +34,7 @@ class MissingTopic(_Frozen):
     topic_id: str
     label: str
     status: MissingStatus
+    description: str = ""  # what this part of the history is about (a hint what to ask)
 
 
 def evidence_map(case: Case, path: Sequence[ExchangeRecord]) -> dict[str, FactEvidence]:
@@ -73,5 +74,5 @@ def missing_subtopics(
             status = "asked_broadly"
         else:
             status = "not_asked"
-        missing.append(MissingTopic(topic_id=sub.id, label=sub.label, status=status))
+        missing.append(MissingTopic(topic_id=sub.id, label=sub.label, status=status, description=sub.description))
     return missing

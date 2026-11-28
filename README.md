@@ -46,3 +46,46 @@ cd frontend && npm run typecheck
 To switch from DeepSeek to OpenAI, set `OPENAI_API_KEY` in `backend/.env`, change `LLM_MODE` to `openai`, and restart the backend.
 
 Developer mode needs the backend setting `DEV_MODE_ALLOWED=true` (the default). Set it to `false` on a shared server to disable the god view and manual case/persona selection.
+
+## Voice practice
+
+Set `OPENAI_API_KEY` in `backend/.env` to enable voice, independently of `LLM_MODE`.
+Start voice conversation, allow microphone access, then hold the microphone
+button while speaking and release it to send (up to 60 seconds). The question is
+transcribed, passed through the existing conversation engine, and the patient's
+answer plays automatically. Use **Conversation** in the right-hand workspace
+to read the transcript or type instead. Microphone access requires a supported browser
+and localhost or HTTPS. This is turn-based, not a full-duplex realtime call.
+
+Voice output reads the accepted reply using that turn's persona, trust and rapport.
+The Realtime output transcript is compared with the stored reply before audio is
+returned; a mismatch is rejected. Until the response has played completely, its
+facts are not counted as heard and another question cannot be sent. If playback
+is interrupted or fails, use **Listen again**, or open **Conversation** and
+choose **Read patient response**. Reading it counts as full playback. Voice
+requests use OpenAI separately from the text provider and incur additional costs;
+they are not included in the existing text-model usage monitor. Audio is not saved
+by this application. Configure `VOICE_TRANSCRIPTION_MODEL` and `VOICE_OUTPUT_MODEL`
+to override the default OpenAI models.
+
+The internal price table includes the default voice models' published standard
+rates: the estimated per-minute transcription rate and separate Realtime text
+and audio token rates. Adding these prices does not collect voice usage; check the
+OpenAI usage dashboard for voice costs. Prices may change and account billing can
+differ from list-price estimates.
+
+### Animated patient
+
+The consultation screen uses TalkingHead and a local GLB avatar selected by
+case in `frontend/src/components/PatientAvatar.tsx`. Trust, rapport and persona
+drive simple facial-expression rules; the listening state directs the patient's
+gaze. HeadAudio analyzes the actual patient playback in the browser to estimate
+visemes, including during transcript replay. This is approximate audio-driven
+lip sync, with an English-trained model; it does not infer the student's tone.
+WebGL and AudioWorklet support are needed for the full effect. Audio processing
+stays in the browser and does not add another API call or database storage.
+
+The bundled avatars are examples, not patient-specific likenesses. To replace
+them, supply appropriately licensed GLBs with a Mixamo-compatible skeleton and
+ARKit/Oculus viseme blend shapes, then update the case mapping. See
+`frontend/public/avatars/NOTICE.md` for their sources and licensing caveats.

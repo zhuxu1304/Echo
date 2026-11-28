@@ -7,6 +7,7 @@ from functools import cached_property
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.case.persona import Fact, Level, Persona  # noqa: F401  (re-exported)
+from app.case.diagnosis_key import DiagnosisKey
 
 # Special intent topics that are not part of a case's topic catalogue.
 OPEN = "open"
@@ -51,6 +52,7 @@ class Case(BaseModel):
     title: str
     summary: str
     working_diagnosis: str
+    diagnosis_key: DiagnosisKey  # how the student's final diagnosis is graded
     # Topic group of the chief complaint: open follow-ups ('Tell me more') target it.
     presenting_group: str | None = None
     evidence: tuple[str, ...]

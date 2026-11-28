@@ -1,0 +1,299 @@
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { api, errorText } from "../api";
+import type { ExchangeView } from "../types";
+import type { PatientAvatarHandle } from "./PatientAvatar";
+import PatientCaption from "./PatientCaption";
+const PatientAvatar = lazy(() => import("./PatientAvatar"));
+
+type Phase = "idle" | "connecting" | "ready" | "recording" | "transcribing" | "thinking" | "preparing" | "speaking";
+
+interface Props {
+  patientName: string;
+  caseId: string;
+  replaying: boolean;
+  replayAudio: HTMLAudioElement | null;
+  pending: ExchangeView | null;
+  /** Exchange shown as subtitles: the replayed one, otherwise the latest. */
+  captionExchange: ExchangeView | null;
+  /** A typed question that is being answered right now. */
+  textPending: string | null;
+  /** Text input rendered inside the dock next to the microphone. */
+  composer: ReactNode;
+  /** The patient walked out on this branch: voice ends and `endScreen` covers the room. */
+  ended: boolean;
+  endScreen: ReactNode;
+  /** The student finished this attempt: no more questions (retry by forking). */
+  finished: boolean;
+  /** Covers the room regardless of state (e.g. the feedback summary after finishing). */
+  overlay?: ReactNode;
+  onSend: (text: string) => Promise<ExchangeView | null>;
+  onComplete: (id: string) => Promise<boolean>;
+  onActiveChange: (active: boolean) => void;
+}
+
+/** Time to read the parting line before the patient walks out. */
+const DEPART_DELAY_MS = 3500;
+
+const phaseLabel: Record<Phase, string> = {
+  idle: "Ready when you are", connecting: "Connecting microphone", ready: "Your turn to speak", recording: "Listening to you",
+  transcribing: "Understanding your question", thinking: "The patient is thinking",
+  preparing: "Preparing the response", speaking: "Patient is speaking",
+};
+
+export default function VoiceConversation({ patientName, caseId, replaying, replayAudio, pending, captionExchange, textPending, composer, ended, endScreen, finished, overlay, onSend, onComplete, onActiveChange }: Props) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const phaseRef = useRef<Phase>("idle");
+  const [error, setError] = useState("");
+  const [playingAudio, setPlayingAudio] = useState<HTMLAudioElement | null>(null);
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const avatar = useRef<PatientAvatarHandle>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const audioUrl = useRef<string | null>(null);
+  const cancelAudio = useRef<(() => void) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const active = useRef(false);
+  const mounted = useRef(false);
+  const recordingStarted = useRef(0);
+  const turnId = useRef(0);
+  const callbacks = useRef({ onSend, onComplete, onActiveChange });
+  callbacks.current = { onSend, onComplete, onActiveChange };
+
+  const setPhaseSafe = (next: Phase) => { phaseRef.current = next; if (mounted.current) setPhase(next); };
+
+  useEffect(() => {
+    mounted.current = true;
+    api.voiceStatus().then((value) => { if (mounted.current) setAvailable(value.available); })
+      .catch(() => { if (mounted.current) setAvailable(false); });
+    return () => {
+      mounted.current = false;
+      active.current = false;
+      turnId.current += 1;
+      if (timer.current) clearTimeout(timer.current);
+      if (recorder.current?.state === "recording") recorder.current.stop();
+      cancelAudio.current?.();
+      stream.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  const stop = () => {
+    active.current = false;
+    turnId.current += 1;
+    if (timer.current) clearTimeout(timer.current);
+    if (recorder.current?.state === "recording") recorder.current.stop();
+    cancelAudio.current?.();
+    stream.current?.getTracks().forEach((track) => track.stop());
+    stream.current = null;
+    callbacks.current.onActiveChange(false);
+    setPhaseSafe("idle");
+  };
+
+  const playResponse = async (exchange: ExchangeView, run: number) => {
+    setPhaseSafe("preparing");
+    const blob = await api.speech(exchange.id);
+    if (!active.current || run !== turnId.current) return;
+    const url = URL.createObjectURL(blob);
+    audioUrl.current = url;
+    const player = new Audio(url);
+    audio.current = player;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        player.onended = () => resolve();
+        player.onerror = () => reject(new Error("The patient audio could not be played."));
+        cancelAudio.current = () => { player.pause(); reject(new Error("Playback stopped.")); };
+        setPhaseSafe("speaking");
+        if (mounted.current) setSpeakingText(exchange.patient_text);
+        void player.play().then(() => { if (mounted.current) setPlayingAudio(player); }).catch(() => reject(new Error("Playback was blocked. Press Listen again to retry.")));
+      });
+      if (!active.current || run !== turnId.current) return;
+      const completed = await callbacks.current.onComplete(exchange.id);
+      if (!completed) throw new Error("Could not confirm playback. Please try again.");
+      if (active.current && run === turnId.current) setPhaseSafe("ready");
+    } finally {
+      cancelAudio.current = null;
+      if (mounted.current) { setPlayingAudio(null); setSpeakingText(null); }
+      audio.current = null;
+      if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
+      audioUrl.current = null;
+    }
+  };
+
+  const handleFailure = (err: unknown, run: number) => {
+    if (!mounted.current || run !== turnId.current) return;
+    setError(errorText(err));
+    setPhaseSafe("ready");
+  };
+
+  const start = async () => {
+    if (phaseRef.current !== "idle") return;
+    // Resume Web Audio directly in the user's click handler, before any awaits.
+    void avatar.current?.activateAudio().catch(() => {});
+    setError("");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Your browser does not support microphone recording."); return;
+    }
+    const run = ++turnId.current;
+    setPhaseSafe("connecting");
+    callbacks.current.onActiveChange(true);
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current || run !== turnId.current) { media.getTracks().forEach((track) => track.stop()); return; }
+      stream.current = media;
+      active.current = true;
+      setPhaseSafe("ready");
+    } catch (err) {
+      if (mounted.current && run === turnId.current) {
+        setError(errorText(err));
+        callbacks.current.onActiveChange(false);
+        setPhaseSafe("idle");
+      }
+    }
+  };
+
+  const beginRecording = () => {
+    if (!active.current || phaseRef.current !== "ready" || pending || !stream.current || recorder.current?.state === "recording") return;
+    setError("");
+    try {
+      const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((type) => MediaRecorder.isTypeSupported(type));
+      const recording = mime ? new MediaRecorder(stream.current, { mimeType: mime }) : new MediaRecorder(stream.current);
+      recorder.current = recording;
+      const chunks: BlobPart[] = [];
+      const run = ++turnId.current;
+      recordingStarted.current = Date.now();
+      recording.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recording.onstop = () => {
+        if (timer.current) clearTimeout(timer.current);
+        recorder.current = null;
+        if (!active.current || run !== turnId.current) return;
+        if (Date.now() - recordingStarted.current < 250 || !chunks.length) {
+          setError("Hold the button while you speak, then release it."); setPhaseSafe("ready"); return;
+        }
+        void (async () => {
+          setPhaseSafe("transcribing");
+          const result = await api.transcribe(new Blob(chunks, { type: recording.mimeType || "audio/webm" }));
+          if (!active.current || run !== turnId.current) return;
+          const text = result.text.trim();
+          if (!text || text.length > 1000) throw new Error("The transcript is empty or too long. Please try a shorter question.");
+          setPhaseSafe("thinking");
+          const exchange = await callbacks.current.onSend(text);
+          if (!exchange) throw new Error("The question could not be sent. Please try again.");
+          if (!active.current || run !== turnId.current) return;
+          await playResponse(exchange, run);
+        })().catch((err) => handleFailure(err, run));
+      };
+      recording.start();
+      setPhaseSafe("recording");
+      timer.current = setTimeout(() => { if (recording.state === "recording") recording.stop(); }, 60000);
+    } catch (err) { setError(errorText(err)); setPhaseSafe("ready"); }
+  };
+
+  const endRecording = () => {
+    if (recorder.current?.state === "recording") recorder.current.stop();
+  };
+  const pointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); beginRecording();
+  };
+  const keyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat) { event.preventDefault(); beginRecording(); }
+  };
+  const keyUp = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === " " || event.key === "Enter") { event.preventDefault(); endRecording(); }
+  };
+
+  // The patient stands up and leaves once the last line has been heard (or read).
+  const busySpeaking = phase === "speaking" || phase === "preparing" || phase === "thinking" || replaying;
+  const [departed, setDeparted] = useState(ended);
+  useEffect(() => {
+    if (!ended) { setDeparted(false); return; }
+    if (busySpeaking) return;
+    const leave = setTimeout(() => setDeparted(true), DEPART_DELAY_MS);
+    return () => clearTimeout(leave);
+  }, [ended, busySpeaking]);
+
+  // After the walk-out line has been heard there is nobody left to talk to.
+  useEffect(() => {
+    if ((ended || finished) && phase === "ready") stop();
+  }, [ended, finished, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const replay = () => {
+    if (!pending || !active.current || phaseRef.current !== "ready") return;
+    void avatar.current?.activateAudio().catch(() => {});
+    setError("");
+    const run = ++turnId.current;
+    void playResponse(pending, run).catch((err) => handleFailure(err, run));
+  };
+
+  const displayPhase: Phase = replaying && phase === "idle" ? "speaking" : textPending && phase === "idle" ? "thinking" : phase;
+  const studentLine = textPending ?? (phase === "thinking" || phase === "preparing" ? captionExchange?.student_text ?? null : null);
+  const patientLine = speakingText ?? (captionExchange?.playback === "full" && !textPending ? captionExchange.patient_text : null);
+  const captionAudio = playingAudio ?? replayAudio;
+  const leaving = departed;
+  const hint = error || (finished && !ended ? "Consultation finished. Retry from any turn in the transcript." :
+    ended ? `${patientName} has left the consultation.` : available === false ? "Voice needs OPENAI_API_KEY on the server; typing still works." :
+    replaying && phase === "idle" ? "Replaying an earlier answer." :
+    pending ? "The last answer was not fully played. Listen again, or read it in the transcript." :
+    phase === "idle" ? "Type a question, or start voice and hold the microphone while you speak." :
+    phase === "ready" ? "Hold the microphone (or Space) while you speak; release to send." :
+    phase === "recording" ? "Release to send your question." : phaseLabel[displayPhase] + "…");
+
+  return <section className={`consult-stage phase-${displayPhase}`} aria-label="Consultation room">
+    <div className="stage-viewport">
+      <div className="scene">
+        <img className="scene-room" src="/assets/consultation-room.webp" alt="" decoding="async" fetchPriority="high" />
+        <Suspense fallback={<div className="avatar-layer"><div className="avatar-loading">Preparing your patient…</div></div>}>
+          <PatientAvatar ref={avatar} caseId={caseId} emotion={captionExchange?.emotion ?? null}
+            reactionKey={captionExchange?.id ?? null} leaving={leaving}
+            audio={captionAudio} listening={phase === "recording"} />
+        </Suspense>
+        {/* The desk from the photo, drawn over the patient so the body disappears behind it. */}
+        <img className="scene-desk" src="/assets/consultation-room.webp" alt="" aria-hidden="true" decoding="async" />
+        <div className="scene-status" role="status" aria-live="polite">
+          <span className="voice-status-dot" aria-hidden="true" />
+          <span className="visually-hidden">{patientName}: </span>{phaseLabel[displayPhase]}
+        </div>
+        {(studentLine || patientLine) && !leaving && (
+          <div className="scene-captions">
+            {studentLine && <p className="caption-student"><span>You</span>{studentLine}</p>}
+            {patientLine && <PatientCaption text={patientLine} audio={captionAudio} />}
+          </div>
+        )}
+        {overlay ?? (leaving && endScreen)}
+      </div>
+    </div>
+
+    <div className="dock">
+      <div className="dock-voice">
+        {phase === "idle" ? (
+          <button type="button" className="dock-start" disabled={available !== true || replaying || ended || finished || Boolean(textPending)}
+            title={available === false ? "Voice is unavailable on this server" : undefined} onClick={() => void start()}>
+            <MicIcon /> Start voice
+          </button>
+        ) : pending && phase === "ready" ? (
+          <button type="button" className="dock-start" onClick={replay}>Listen again</button>
+        ) : (
+          <button type="button" className="dock-talk" aria-label={phase === "recording" ? "Release to send" : "Hold to talk"}
+            disabled={phase !== "ready" && phase !== "recording"}
+            onPointerDown={pointerDown} onPointerUp={endRecording} onPointerCancel={endRecording}
+            onKeyDown={keyDown} onKeyUp={keyUp} onBlur={endRecording}>
+            <MicIcon />
+          </button>
+        )}
+        {phase !== "idle" && <button type="button" className="dock-stop" onClick={stop}>End voice</button>}
+      </div>
+      <div className="dock-text">{composer}</div>
+      <p className={error ? "dock-hint dock-error" : "dock-hint"} role={error ? "alert" : undefined}>
+        {hint}<span className="dock-disclosure"> · Patient voice is AI-generated; audio is not saved.</span>
+      </p>
+    </div>
+  </section>;
+}
+
+function MicIcon() {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="9" y="2" width="6" height="13" rx="3" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>;
+}

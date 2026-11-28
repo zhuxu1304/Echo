@@ -43,6 +43,10 @@ class Settings:
     cors_origins: tuple[str, ...]
     persona_file: Path = BACKEND_DIR / "data" / "personas.yaml"
     dev_mode_allowed: bool = True  # enables /api/dev/* and draw overrides
+    voice_api_key: str | None = None
+    voice_base_url: str | None = None
+    voice_transcription_model: str = "gpt-transcribe"
+    voice_output_model: str = "gpt-realtime-2.1-mini"
 
 
 def _int_env(name: str, default: int, low: int, high: int) -> int:
@@ -126,4 +130,8 @@ def load_settings(env_file: Path | None = DEFAULT_ENV_FILE) -> Settings:
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
         persona_file=Path(os.getenv("PERSONA_FILE", str(BACKEND_DIR / "data" / "personas.yaml"))),
         dev_mode_allowed=_bool_env("DEV_MODE_ALLOWED", True),
+        voice_api_key=os.getenv("OPENAI_API_KEY") or None,
+        voice_base_url=os.getenv("OPENAI_BASE_URL") or None,
+        voice_transcription_model=os.getenv("VOICE_TRANSCRIPTION_MODEL", "gpt-transcribe"),
+        voice_output_model=os.getenv("VOICE_OUTPUT_MODEL", "gpt-realtime-2.1-mini"),
     )

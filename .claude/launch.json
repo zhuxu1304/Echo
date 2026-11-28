@@ -4,53 +4,14 @@
     {
       "name": "backend",
       "runtimeExecutable": "backend/.venv/bin/uvicorn",
-      "runtimeArgs": [
-        "--app-dir",
-        "backend",
-        "app.main:create_app",
-        "--factory",
-        "--port",
-        "8000"
-      ],
+      "runtimeArgs": ["--app-dir", "backend", "app.main:create_app", "--factory", "--port", "8000"],
       "port": 8000
     },
     {
       "name": "frontend",
       "runtimeExecutable": "frontend/node_modules/.bin/vite",
-      "runtimeArgs": [
-        "frontend",
-        "--port",
-        "5173",
-        "--strictPort"
-      ],
+      "runtimeArgs": ["frontend", "--port", "5173", "--strictPort"],
       "port": 5173
-    },
-    {
-      "name": "backend-test",
-      "runtimeExecutable": "backend/.venv/bin/uvicorn",
-      "runtimeArgs": [
-        "--app-dir",
-        "backend",
-        "app.main:create_app",
-        "--factory",
-        "--port",
-        "8011"
-      ],
-      "port": 8011
-    },
-    {
-      "name": "frontend-test",
-      "runtimeExecutable": "env",
-      "runtimeArgs": [
-        "BACKEND_URL=http://127.0.0.1:8011",
-        "frontend/node_modules/.bin/vite",
-        "frontend",
-        "--port",
-        "5174",
-        "--strictPort",
-        "--bypass-lock"
-      ],
-      "port": 5174
     }
   ]
 }

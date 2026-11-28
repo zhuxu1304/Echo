@@ -81,6 +81,8 @@ class Persona(_Frozen):
     style: tuple[str, ...]
     deflection: str
     vague_reply: str = "Nothing special, really."
+    # Spoken when trust/rapport fall below the walk-out threshold (ends the consultation).
+    walkout_line: str = "I'm sorry, I don't think this is helping. I'd like to leave now."
     # Relationship traits (0-100 scale).
     initial_trust: tuple[int, int] = (50, 60)
     initial_rapport: tuple[int, int] = (50, 60)

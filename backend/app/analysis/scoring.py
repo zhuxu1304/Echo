@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
 
+from app.analysis.coaching import tip_for
 from app.case.models import Case
 from app.engine.state import first_disclosures
 from app.engine.types import ExchangeRecord
@@ -63,6 +64,7 @@ class ScoreItem(_Frozen):
     exchange_id: str
     turn_number: int
     student_text: str
+    tip: str = ""  # what to do instead (only for behaviours that cost points)
 
 
 class MissedKeyArea(_Frozen):
@@ -116,6 +118,7 @@ def _communication_items(path: Sequence[ExchangeRecord]) -> list[ScoreItem]:
                     exchange_id=ex.id,
                     turn_number=turn,
                     student_text=ex.student_text,
+                    tip=tip_for(signal),
                 )
             )
     return items

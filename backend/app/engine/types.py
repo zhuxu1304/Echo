@@ -98,6 +98,7 @@ class TurnOutcome(_Frozen):
     timings_ms: dict[str, int]
     relationship: RelationshipUpdate | None = None
     usage: tuple[CallUsage, ...] = ()
+    walked_out: bool = False  # the patient left: this branch cannot continue
 
 
 class ExchangeRecord(_Frozen):
@@ -120,6 +121,7 @@ class ExchangeRecord(_Frozen):
     created_at: str
     relationship: RelationshipUpdate | None = None
     usage: tuple[CallUsage, ...] = ()
+    walked_out: bool = False
 
 
 class HistoryTurn(_Frozen):

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "../api";
-import type { BranchDetail, SessionView } from "../types";
+import type { BranchDetail, ExchangeView, SessionView } from "../types";
 
 export interface SessionController {
   session: SessionView;
@@ -10,7 +10,10 @@ export interface SessionController {
   error: string | null;
   selectBranch: (branchId: string) => void;
   send: (text: string) => Promise<boolean>;
+  sendVoice: (text: string) => Promise<ExchangeView | null>;
+  completePlayback: (exchangeId: string) => Promise<boolean>;
   fork: (exchangeId: string) => Promise<void>;
+  finish: (diagnosis: string | null) => Promise<boolean>;
   clearError: () => void;
 }
 
@@ -41,28 +44,56 @@ export function useSession(initial: SessionView): SessionController {
     setSession(await api.getSession(initial.id));
   }, [initial.id]);
 
-  const send = useCallback(
-    async (text: string): Promise<boolean> => {
+  const sendExchange = useCallback(
+    async (text: string, awaitPlayback: boolean): Promise<ExchangeView | null> => {
       setPendingText(text);
       setError(null);
       try {
-        const exchange = await api.sendMessage(activeBranchId, text);
+        const exchange = await api.sendMessage(activeBranchId, text, awaitPlayback);
         setBranch((prev) =>
           prev && prev.id === activeBranchId
             ? { ...prev, head_exchange_id: exchange.id, exchanges: [...prev.exchanges, exchange] }
             : prev,
         );
-        await refreshSession();
-        return true;
+        // A refresh failure must not make a successfully saved turn look unsent.
+        await refreshSession().catch(() => undefined);
+        return exchange;
       } catch (err) {
         setError(errorText(err));
-        return false;
+        return null;
       } finally {
         setPendingText(null);
       }
     },
     [activeBranchId, refreshSession],
   );
+
+  const send = useCallback(async (text: string) => Boolean(await sendExchange(text, false)), [sendExchange]);
+  const sendVoice = useCallback((text: string) => sendExchange(text, true), [sendExchange]);
+
+  const completePlayback = useCallback(async (exchangeId: string): Promise<boolean> => {
+    try {
+      const updated = await api.completePlayback(exchangeId);
+      setBranch((prev) => prev ? { ...prev, exchanges: prev.exchanges.map((ex) => ex.id === updated.id ? updated : ex) } : prev);
+      return true;
+    } catch (err) {
+      setError(errorText(err));
+      return false;
+    }
+  }, []);
+
+  const finish = useCallback(async (diagnosis: string | null): Promise<boolean> => {
+    setError(null);
+    try {
+      const done = await api.finishBranch(activeBranchId, diagnosis);
+      setBranch((prev) => (prev && prev.id === done.id ? { ...prev, finished: done.finished, diagnosis: done.diagnosis } : prev));
+      await refreshSession().catch(() => undefined);
+      return true;
+    } catch (err) {
+      setError(errorText(err));
+      return false;
+    }
+  }, [activeBranchId, refreshSession]);
 
   const fork = useCallback(
     async (exchangeId: string) => {
@@ -86,7 +117,10 @@ export function useSession(initial: SessionView): SessionController {
     error,
     selectBranch: setActiveBranchId,
     send,
+    sendVoice,
+    completePlayback,
     fork,
+    finish,
     clearError: () => setError(null),
   };
 }

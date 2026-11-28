@@ -10,6 +10,41 @@ summary: >
   strong family history, inactivity. No features of acute decompensation.
 working_diagnosis: "Suspected new-onset type 2 diabetes mellitus (to be confirmed by blood tests)"
 
+# Grading of the student's final diagnosis (terms match at word starts).
+diagnosis_key:
+  accepted:
+    - all: ["type 2 diabet"]
+      label: "Type 2 diabetes mellitus"
+      feedback: "Thirst, polyuria, weight loss and recurrent thrush in a 52-year-old with obesity, previous gestational diabetes and a strong family history fit type 2 diabetes."
+    - {all: ["type ii diabet"], label: "Type 2 diabetes mellitus"}
+    - {all: ["diabet", "type 2"], label: "Type 2 diabetes mellitus"}
+    - {all: ["diabet", "type ii"], label: "Type 2 diabetes mellitus"}
+    - {all: ["t2dm"], label: "Type 2 diabetes mellitus"}
+    - {all: ["dm2"], label: "Type 2 diabetes mellitus"}
+    - {all: ["dm ii"], label: "Type 2 diabetes mellitus"}
+    - {all: ["non insulin dependent"], label: "Type 2 diabetes mellitus"}
+  partial:
+    - all: ["diabet"]
+      none: ["type 1", "type i ", "t1dm", "insipid", "gestation", "lada"]
+      label: "Diabetes mellitus (type not specified)"
+      score: 75
+      feedback: "Right disease. Name the type: age, slow onset, obesity and family history point to type 2."
+    - all: ["type 1"]
+      label: "Type 1 diabetes"
+      score: 40
+      feedback: "Type 1 usually starts younger and more abruptly, often with ketoacidosis. Her age, weight and family history point to type 2."
+    - {all: ["t1dm"], label: "Type 1 diabetes", score: 40, feedback: "Type 1 usually starts younger and more abruptly, often with ketoacidosis. Her age, weight and family history point to type 2."}
+    - {all: ["lada"], label: "LADA", score: 40, feedback: "Possible in adults, but obesity, gestational diabetes and family history make type 2 far more likely."}
+    - {all: ["hyperglyc"], label: "Hyperglycaemia", score: 50, feedback: "A finding, not a diagnosis. Which disease causes it here?"}
+  differentials:
+    - {all: ["insipid"], label: "Diabetes insipidus", feedback: "Also causes thirst and polyuria, but not weight loss with recurrent thrush and these metabolic risk factors."}
+    - {all: ["urinary tract"], label: "Urinary tract infection", feedback: "Explains frequency, but not thirst, weight loss, fatigue and blurred vision."}
+    - {all: ["uti"], label: "Urinary tract infection", feedback: "Explains frequency, but not thirst, weight loss, fatigue and blurred vision."}
+    - {all: ["thyro"], label: "Thyroid disease", feedback: "Hyperthyroidism causes weight loss, but not thirst, polyuria and thrush."}
+    - {all: ["menopaus"], label: "Menopause", feedback: "Does not explain thirst, polyuria and recurrent thrush."}
+    - {all: ["kidney"], label: "Kidney disease", feedback: "Possible complication later, but the symptom pattern points to hyperglycaemia first."}
+    - {all: ["renal"], label: "Kidney disease", feedback: "Possible complication later, but the symptom pattern points to hyperglycaemia first."}
+
 presenting_group: symptoms  # open follow-ups target the chief complaint
 evidence:
   - >

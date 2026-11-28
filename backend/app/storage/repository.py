@@ -55,6 +55,11 @@ _SESSION_MIGRATIONS = {
     "initial_rapport": "INTEGER NOT NULL DEFAULT 50",
     "seed": "INTEGER NOT NULL DEFAULT 0",
 }
+_BRANCH_MIGRATIONS = {
+    "finished": "INTEGER NOT NULL DEFAULT 0",
+    "diagnosis": "TEXT",
+    "diagnosis_judgement": "TEXT",
+}
 
 
 @dataclass(frozen=True)
@@ -80,6 +85,12 @@ class BranchRecord:
     forked_from_exchange_id: str | None
     head_exchange_id: str | None
     created_at: str
+    finished: bool = False  # the student ended this attempt; no further questions
+    diagnosis: str | None = None  # the student's final diagnosis, fixed when finishing
+    diagnosis_judgement: str | None = None  # JSON of the semantic grading, if one was needed
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "finished", bool(self.finished))  # SQLite stores 0/1
 
 
 def _now() -> str:
@@ -100,6 +111,10 @@ class Repository:
             for column, ddl in _SESSION_MIGRATIONS.items():
                 if column not in existing:
                     conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} {ddl}")
+            existing = {r["name"] for r in conn.execute("PRAGMA table_info(branches)")}
+            for column, ddl in _BRANCH_MIGRATIONS.items():
+                if column not in existing:
+                    conn.execute(f"ALTER TABLE branches ADD COLUMN {column} {ddl}")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -165,6 +180,8 @@ class Repository:
             raise InvalidForkError("Exchange belongs to another session")
         if exchange.playback != "full":
             raise InvalidForkError("Only fully played patient answers can be forked")
+        if exchange.walked_out:
+            raise InvalidForkError("The patient left at this turn; retry from an earlier turn")
         branch = BranchRecord(_new_id(), session_id, name, exchange_id, exchange_id, _now())
         with self._connect() as conn:
             self._insert_branch(conn, branch)
@@ -173,9 +190,30 @@ class Repository:
     @staticmethod
     def _insert_branch(conn: sqlite3.Connection, b: BranchRecord) -> None:
         conn.execute(
-            "INSERT INTO branches VALUES (?, ?, ?, ?, ?, ?)",
-            (b.id, b.session_id, b.name, b.forked_from_exchange_id, b.head_exchange_id, b.created_at),
+            "INSERT INTO branches (id, session_id, name, forked_from_exchange_id, head_exchange_id,"
+            " created_at, finished, diagnosis, diagnosis_judgement) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (b.id, b.session_id, b.name, b.forked_from_exchange_id, b.head_exchange_id,
+             b.created_at, int(b.finished), b.diagnosis, b.diagnosis_judgement),
         )
+
+    def finish_branch(
+        self, branch_id: str, diagnosis: str | None = None, judgement: str | None = None
+    ) -> BranchRecord:
+        """Mark an attempt as finished (idempotent); retrying means forking a new branch.
+
+        The diagnosis is only recorded on the first finish, so it cannot be
+        changed after the results (and the answer) have been seen.
+        """
+        with self._connect() as conn:
+            updated = conn.execute(
+                "UPDATE branches SET diagnosis = CASE WHEN finished = 0 THEN ? ELSE diagnosis END,"
+                " diagnosis_judgement = CASE WHEN finished = 0 THEN ? ELSE diagnosis_judgement END,"
+                " finished = 1 WHERE id = ?",
+                (diagnosis, judgement, branch_id),
+            )
+            if updated.rowcount == 0:
+                raise NotFoundError(f"Branch '{branch_id}' not found")
+        return self.get_branch(branch_id)
 
     # ---- exchanges -----------------------------------------------------
 
@@ -205,13 +243,16 @@ class Repository:
             created_at=_now(),
             relationship=outcome.relationship,
             usage=outcome.usage,
+            walked_out=outcome.walked_out,
         )
         with self._connect() as conn:
             current = conn.execute(
-                "SELECT head_exchange_id FROM branches WHERE id = ?", (branch.id,)
+                "SELECT head_exchange_id, finished FROM branches WHERE id = ?", (branch.id,)
             ).fetchone()
             if current is None or current["head_exchange_id"] != branch.head_exchange_id:
                 raise InvalidForkError("Branch head changed concurrently; reload and retry")
+            if current["finished"]:
+                raise InvalidForkError("This consultation is finished; retry from an earlier turn")
             conn.execute(
                 "INSERT INTO exchanges VALUES (?, ?, ?, ?, ?)",
                 (record.id, record.session_id, record.branch_id, record.parent_id,
@@ -242,6 +283,19 @@ class Repository:
         if row is None:
             raise NotFoundError(f"Exchange '{exchange_id}' not found")
         return ExchangeRecord.model_validate_json(row["record_json"])
+
+    def complete_playback(self, exchange_id: str) -> ExchangeRecord:
+        """Mark a displayed or completely played answer as heard, idempotently."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT record_json FROM exchanges WHERE id = ?", (exchange_id,)).fetchone()
+            if row is None:
+                raise NotFoundError(f"Exchange '{exchange_id}' not found")
+            exchange = ExchangeRecord.model_validate_json(row["record_json"])
+            if exchange.playback != "full":
+                exchange = exchange.model_copy(update={"playback": "full"})
+                conn.execute("UPDATE exchanges SET record_json = ? WHERE id = ?",
+                             (exchange.model_dump_json(), exchange_id))
+        return exchange
 
     def get_path(self, head_id: str | None) -> tuple[ExchangeRecord, ...]:
         """Exchanges from the root to `head_id`, in conversation order."""

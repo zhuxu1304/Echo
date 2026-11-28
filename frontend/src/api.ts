@@ -13,6 +13,7 @@ import type {
   StructuredHistory,
   UsageSummary,
 } from "./types";
+import type { Debrief } from "./feedback/types";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -57,12 +58,19 @@ const post = <T>(path: string, payload: unknown) =>
 
 export const api = {
   health: () => request<{ status: string; llm_mode: string }>("/api/health"),
+  voiceStatus: () => request<{ available: boolean }>("/api/voice/status"),
+  transcribe: (audio: Blob) => binaryRequest<{ text: string }>("/api/voice/transcriptions", audio),
+  speech: (exchangeId: string) => speechRequest(`/api/voice/exchanges/${exchangeId}/speech`),
   listCases: () => request<CaseView[]>("/api/cases"),
   createSession: (overrides: SessionOverrides = {}) => post<SessionView>("/api/sessions", overrides),
   getSession: (sessionId: string) => request<SessionView>(`/api/sessions/${sessionId}`),
   getBranch: (branchId: string) => request<BranchDetail>(`/api/branches/${branchId}`),
-  sendMessage: (branchId: string, text: string) =>
-    post<ExchangeView>(`/api/branches/${branchId}/messages`, { text }),
+  sendMessage: (branchId: string, text: string, awaitPlayback = false) =>
+    post<ExchangeView>(`/api/branches/${branchId}/messages`, { text, await_playback: awaitPlayback }),
+  completePlayback: (exchangeId: string) =>
+    post<ExchangeView>(`/api/voice/exchanges/${exchangeId}/complete`, {}),
+  finishBranch: (branchId: string, diagnosis: string | null) =>
+    post<BranchView>(`/api/branches/${branchId}/finish`, { diagnosis }),
   fork: (sessionId: string, exchangeId: string) =>
     post<BranchView>(`/api/sessions/${sessionId}/fork`, { exchange_id: exchangeId }),
   compare: (sessionId: string, a: string, b: string) =>
@@ -71,6 +79,7 @@ export const api = {
     ),
   history: (branchId: string, reveal: boolean) =>
     request<StructuredHistory>(`/api/branches/${branchId}/history?reveal=${reveal}`),
+  debrief: (branchId: string) => request<Debrief>(`/api/branches/${branchId}/debrief`),
   score: (branchId: string) => request<ScoreCard>(`/api/branches/${branchId}/score`),
   scoreTree: (sessionId: string) => request<ScoreTree>(`/api/sessions/${sessionId}/score-tree`),
   devOptions: () => request<DevOptions>("/api/dev/options"),
@@ -80,6 +89,29 @@ export const api = {
       sessionId ? `/api/dev/usage?session_id=${encodeURIComponent(sessionId)}` : "/api/dev/usage",
     ),
 };
+
+async function binaryRequest<T>(path: string, body: Blob): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, { method: "POST", headers: { "Content-Type": body.type }, body });
+  } catch {
+    throw new ApiError(0, "Cannot reach the backend.");
+  }
+  const result: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(response.status, detailMessage(result, "Voice request failed"));
+  return result as T;
+}
+
+async function speechRequest(path: string): Promise<Blob> {
+  let response: Response;
+  try { response = await fetch(path, { method: "POST" }); }
+  catch { throw new ApiError(0, "Cannot reach the backend."); }
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    throw new ApiError(response.status, detailMessage(body, "Voice request failed"));
+  }
+  return response.blob();
+}
 
 export function errorText(err: unknown): string {
   if (err instanceof ApiError || err instanceof Error) return err.message;

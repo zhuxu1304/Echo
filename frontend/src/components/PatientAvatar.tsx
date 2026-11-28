@@ -1,9 +1,10 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { TalkingHead } from "@met4citizen/talkinghead";
 import { HeadAudio } from "@met4citizen/headaudio/modules/headaudio.mjs";
 import workletUrl from "@met4citizen/headaudio/dist/headworklet.min.mjs?url";
 import modelUrl from "@met4citizen/headaudio/dist/model-en-mixed.bin?url";
-import { gesturesWhileSpeaking, lookFor, reactionFor } from "../avatar/expression";
+import { schedulePatientActivity, type PatientActivity } from "../avatar/activity";
+import { lookFor, reactionFor } from "../avatar/expression";
 import { applySeatedPoses, frameSeated } from "../avatar/framing";
 import type { PatientEmotion } from "../types";
 
@@ -24,6 +25,9 @@ const ROOM_LIGHTING = {
   lightDirectColor: 0xfff0e2, lightDirectIntensity: 3, lightDirectPhi: 1.05, lightDirectTheta: -0.5,
   lightSpotColor: 0xfff8ee, lightSpotIntensity: 14, lightSpotPhi: 0.75, lightSpotTheta: 2.5, lightSpotDispersion: 1,
 };
+const REACTION_GESTURE_CUE_SECONDS = .45;
+const REACTION_GESTURE_LATEST_SECONDS = 1.2;
+const GESTURE_TRANSITION_MS = 240;
 
 export interface PatientAvatarHandle { activateAudio: () => Promise<void> }
 interface Props {
@@ -34,12 +38,13 @@ interface Props {
   reactionKey: string | null;
   /** The patient has left: the avatar walks out of the room. */
   leaving: boolean;
-  listening: boolean;
+  activity: PatientActivity | null;
   audio: HTMLAudioElement | null;
+  speechSource: HTMLAudioElement | null;
 }
 
 /** TalkingHead renders the GLB; HeadAudio derives visemes from actual speech. */
-const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAvatar({ caseId, emotion, reactionKey, leaving, listening, audio }, ref) {
+const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAvatar({ caseId, emotion, reactionKey, leaving, activity, audio, speechSource }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const headRef = useRef<TalkingHead | null>(null);
   const lipRef = useRef<HeadAudio | null>(null);
@@ -47,8 +52,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [lipReady, setLipReady] = useState(false);
   const [lipUnavailable, setLipUnavailable] = useState(false);
-  const gestureChance = useRef(.5);
-  gestureChance.current = gesturesWhileSpeaking(emotion);
+  const reactedTurns = useRef(new Set<string>());
 
   useImperativeHandle(ref, () => ({
     async activateAudio() {
@@ -64,6 +68,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
     let head: TalkingHead | null = null;
     let lip: HeadAudio | null = null;
     let avatarLoaded = false;
+    reactedTurns.current.clear();
     setStatus("loading");
     setLipReady(false);
     setLipUnavailable(false);
@@ -75,6 +80,8 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
           cameraView: "upper", cameraRotateEnable: false, cameraZoomEnable: false,
           modelPixelRatio: 1, modelFPS: 30,
           lipsyncModules: [], ...ROOM_LIGHTING,
+          // The media element has its own dry output. Use the head's speech mixer for analysis only.
+          mixerGainSpeech: 0,
           avatarIdleHeadMove: .2, avatarSpeakingHeadMove: .25,
           // A patient across the desk mostly looks at the doctor (the camera).
           avatarIdleEyeContact: .6, avatarSpeakingEyeContact: .75,
@@ -92,7 +99,7 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
         if (!head.audioCtx.audioWorklet) { setLipUnavailable(true); return; }
         await head.audioCtx.audioWorklet.addModule(workletUrl);
         if (cancelled) return;
-        lip = new HeadAudio(head.audioCtx, { parameterData: { vadMode: 1 } });
+        lip = new HeadAudio(head.audioCtx, { visemeMinMs: 80, visemeRampMs: 65, parameterData: { vadMode: 1 } });
         await lip.loadModel(modelUrl);
         if (cancelled) { lip.disconnect(); return; }
         const liveHead = head;
@@ -139,47 +146,108 @@ const PatientAvatar = forwardRef<PatientAvatarHandle, Props>(function PatientAva
 
   useEffect(() => {
     const head = headRef.current;
-    if (!head || status !== "ready" || !reactionKey) return;
+    if (!head || status !== "ready" || !reactionKey || reactedTurns.current.has(reactionKey)) return;
+    reactedTurns.current.add(reactionKey);
     const reaction = reactionFor(emotion);
     if (!reaction) return;
-    head.playGesture(reaction.face, reaction.seconds);
-    if (!reaction.gesture) return;
-    const later = setTimeout(() => head.playGesture(reaction.gesture as string, reaction.seconds), 450);
-    return () => clearTimeout(later);
-  }, [reactionKey, status]); // eslint-disable-line react-hooks/exhaustive-deps
+    const { face, gesture, seconds } = reaction;
 
-  useEffect(() => {
-    if (listening && status === "ready") headRef.current?.lookAtCamera(1200);
-  }, [listening, status]);
+    if (!audio) {
+      head.playGesture(face, Math.min(seconds, 1.5));
+      const later = gesture ? setTimeout(() => {
+        head.playGesture(gesture, 1, false, GESTURE_TRANSITION_MS);
+      }, REACTION_GESTURE_CUE_SECONDS * 1000) : undefined;
+      return () => {
+        clearTimeout(later);
+        head.stopGesture(GESTURE_TRANSITION_MS);
+      };
+    }
+
+    // If the avatar loaded late or the listener sought ahead, skip the opening reaction.
+    if (audio.paused || audio.ended || audio.currentTime > REACTION_GESTURE_CUE_SECONDS) return;
+    const remaining = () => Number.isFinite(audio.duration) ? audio.duration - audio.currentTime : seconds;
+    head.playGesture(face, Math.max(.3, Math.min(seconds, 1.5, remaining())));
+    const stop = () => {
+      head.stopGesture(GESTURE_TRANSITION_MS);
+      audio.removeEventListener("timeupdate", cueGesture);
+    };
+    const cueGesture = () => {
+      if (!gesture || audio.paused || audio.ended || audio.seeking || audio.currentTime < REACTION_GESTURE_CUE_SECONDS) return;
+      audio.removeEventListener("timeupdate", cueGesture);
+      if (audio.currentTime <= REACTION_GESTURE_LATEST_SECONDS && remaining() > .4) {
+        head.playGesture(gesture, Math.min(1, remaining() - .2), false, GESTURE_TRANSITION_MS);
+      }
+    };
+    audio.addEventListener("timeupdate", cueGesture);
+    audio.addEventListener("ended", stop);
+    audio.addEventListener("pause", stop);
+    return () => {
+      audio.removeEventListener("ended", stop);
+      audio.removeEventListener("pause", stop);
+      stop();
+    };
+  }, [audio, emotion, reactionKey, status]);
 
   useEffect(() => {
     const head = headRef.current;
+    if (!head || status !== "ready" || !activity || audio || leaving) return;
+    return schedulePatientActivity(head, activity);
+  }, [activity, audio, leaving, status]);
+
+  useLayoutEffect(() => {
+    const head = headRef.current;
     const lip = lipRef.current;
-    if (!audio || !head || !lip || !lipReady) return;
+    if (!speechSource || !head || !lip || !lipReady) return;
     let cancelled = false;
     let source: MediaElementAudioSourceNode | null = null;
-    let hands: ReturnType<typeof setInterval> | undefined;
     void (async () => {
       try {
         // Do not take over the element until the context can actually play.
         if (head.audioCtx.state !== "running") await head.audioCtx.resume();
         if (cancelled || head.audioCtx.state !== "running") return;
-        source = sources.current.get(audio) ?? head.audioCtx.createMediaElementSource(audio);
-        sources.current.set(audio, source);
+        source = sources.current.get(speechSource) ?? head.audioCtx.createMediaElementSource(speechSource);
+        sources.current.set(speechSource, source);
         source.connect(head.audioCtx.destination);
+        source.connect(head.audioAnalyzerNode);
         source.connect(lip);
-        // Each call is one movement; repeat while the patient talks.
-        hands = setInterval(() => head.speakWithHands(0, gestureChance.current), 2600);
       } catch (err) {
         console.warn("Audio-driven lip sync is unavailable", err);
       }
     })();
     return () => {
       cancelled = true;
-      clearInterval(hands);
       source?.disconnect();
     };
-  }, [audio, lipReady]);
+  }, [speechSource, lipReady]);
+
+  useEffect(() => {
+    const head = headRef.current;
+    if (!head || !audio || status !== "ready") return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      const speaking = !motion.matches && !audio.paused && !audio.ended && !audio.seeking;
+      if (speaking && !head.isSpeaking) head.makeEyeContact(600);
+      head.isSpeaking = speaking;
+      head.stateName = speaking ? "speaking" : "idle";
+    };
+    const rest = () => { head.isSpeaking = false; head.stateName = "idle"; };
+    sync();
+    audio.addEventListener("playing", sync);
+    audio.addEventListener("waiting", rest);
+    audio.addEventListener("seeking", rest);
+    audio.addEventListener("pause", rest);
+    audio.addEventListener("ended", rest);
+    motion.addEventListener("change", sync);
+    return () => {
+      audio.removeEventListener("playing", sync);
+      audio.removeEventListener("waiting", rest);
+      audio.removeEventListener("seeking", rest);
+      audio.removeEventListener("pause", rest);
+      audio.removeEventListener("ended", rest);
+      motion.removeEventListener("change", sync);
+      rest();
+    };
+  }, [audio, status]);
 
   const label = leaving ? "The patient has left the room" : `Animated 3D patient, seated across the desk, looking ${mood}`;
   return <div className={leaving ? "avatar-layer is-leaving" : `avatar-layer mood-${mood}`} role="img" aria-label={label}>

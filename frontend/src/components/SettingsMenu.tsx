@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 interface Props {
-  devMode: boolean;
-  onDevModeChange: (value: boolean) => void;
+  coachingMode: boolean;
+  onCoachingModeChange: (value: boolean) => void;
 }
 
-export default function SettingsMenu({ devMode, onDevModeChange }: Props) {
+export default function SettingsMenu({ coachingMode, onCoachingModeChange }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const settingsId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -15,7 +17,10 @@ export default function SettingsMenu({ devMode, onDevModeChange }: Props) {
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        if (ref.current?.contains(document.activeElement)) trigger.current?.focus();
+        setOpen(false);
+      }
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", onKey);
@@ -27,25 +32,23 @@ export default function SettingsMenu({ devMode, onDevModeChange }: Props) {
 
   return (
     <div className="settings" ref={ref}>
-      <button className="ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button ref={trigger} type="button" className="ghost" aria-expanded={open}
+        aria-controls={open ? settingsId : undefined} onClick={() => setOpen((v) => !v)}>
         ⚙ Settings
       </button>
       {open && (
-        <div className="settings-popover" role="dialog" aria-label="Settings">
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={devMode}
-              onChange={(e) => onDevModeChange(e.target.checked)}
-            />
-            <span>
-              <strong>Developer mode</strong>
-              <span className="muted small">
-                God view: diagnosis, persona, trust &amp; rapport, all facts, live score, and
-                manual case/persona selection.
-              </span>
-            </span>
-          </label>
+        <div id={settingsId} className="settings-popover">
+          <fieldset className="practice-modes">
+            <legend>Practice mode</legend>
+            <label className="toggle">
+              <input type="radio" name="practice-mode" checked={!coachingMode} onChange={() => onCoachingModeChange(false)} />
+              <span><strong>Immersive Mode</strong><span className="muted small">Consult without hints, scores, or a finish button.</span></span>
+            </label>
+            <label className="toggle">
+              <input type="radio" name="practice-mode" checked={coachingMode} onChange={() => onCoachingModeChange(true)} />
+              <span><strong>Coaching Mode</strong><span className="muted small">See feedback as you go, plus the full case and score.</span></span>
+            </label>
+          </fieldset>
         </div>
       )}
     </div>

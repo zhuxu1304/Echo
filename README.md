@@ -1,4 +1,4 @@
-# MoodPatient
+# echo
 
 A virtual interview patient for practising English history-taking (HackaTUM · Avelios VIP challenge). Text version v1:
 
@@ -45,7 +45,9 @@ cd frontend && npm run typecheck
 
 To switch from DeepSeek to OpenAI, set `OPENAI_API_KEY` in `backend/.env`, change `LLM_MODE` to `openai`, and restart the backend.
 
-Developer mode needs the backend setting `DEV_MODE_ALLOWED=true` (the default). Set it to `false` on a shared server to disable the god view and manual case/persona selection.
+In **Immersive Mode**, the consultation shows the room, dialogue, and input controls without live coaching or manual completion. Returning to **Consultations** keeps the current attempt available to resume.
+
+**Coaching Mode** shows live feedback, the score, and the case overview. The case overview and manual case/persona selection use the existing backend setting `DEV_MODE_ALLOWED=true` (the default). Set it to `false` on a shared server to disable those tools.
 
 ## Voice practice
 

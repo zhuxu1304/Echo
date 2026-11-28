@@ -3,7 +3,7 @@ import { api, errorText } from "../api";
 import type { SessionSummary } from "../types";
 
 interface Props {
-  devMode: boolean;
+  coachingMode: boolean;
   busy: boolean;
   /** Opens a consultation, optionally on a given branch (default: the original). */
   onOpen: (sessionId: string, branchId?: string) => void;
@@ -19,7 +19,7 @@ function when(iso: string): string {
 
 /** Past consultations from the chat history database: continue open ones, fork a retry of ended ones. */
 export default function ChatHistory(props: Props) {
-  const { devMode, busy, onOpen, onRetry } = props;
+  const { coachingMode, busy, onOpen, onRetry } = props;
   const [items, setItems] = useState<SessionSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,17 +41,17 @@ export default function ChatHistory(props: Props) {
       <h2 id="chat-history-title">Previous consultations</h2>
       <ul>
         {items.map((item) => (
-          <HistoryItem key={item.id} item={item} devMode={devMode} busy={busy} onOpen={onOpen} onRetry={onRetry} />
+          <HistoryItem key={item.id} item={item} coachingMode={coachingMode} busy={busy} onOpen={onOpen} onRetry={onRetry} />
         ))}
       </ul>
     </section>
   );
 }
 
-function HistoryItem({ item, devMode, busy, onOpen, onRetry }: Props & { item: SessionSummary }) {
+function HistoryItem({ item, coachingMode, busy, onOpen, onRetry }: Props & { item: SessionSummary }) {
   const open = item.status === "open";
   // The case title names the condition: keep it hidden until the attempt is over (blind practice).
-  const showCase = devMode || !open;
+  const showCase = coachingMode || !open;
   const resume = item.resume_branch_id;
   const retry = item.retry_exchange_id;
   return (

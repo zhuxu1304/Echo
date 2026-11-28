@@ -4,7 +4,7 @@ import type { DevOptions, SessionOverrides } from "../types";
 import ChatHistory from "./ChatHistory";
 
 interface Props {
-  devMode: boolean;
+  coachingMode: boolean;
   starting: boolean;
   onStart: (overrides: SessionOverrides) => void;
   onOpen: (sessionId: string, branchId?: string) => void;
@@ -13,20 +13,23 @@ interface Props {
 
 const RANDOM = "";
 
-export default function StartScreen({ devMode, starting, onStart, onOpen, onRetry }: Props) {
+export default function StartScreen({ coachingMode, starting, onStart, onOpen, onRetry }: Props) {
   return (
     <main className="start">
-      <section className="case-card">
-        <div className="start-kicker"><span /> A QUIETER SPACE TO PRACTICE</div>
-        <h1>Good care starts<br /><em>with listening.</em></h1>
-        <p className="start-intro">Meet a virtual patient and practice taking a thoughtful history, one conversation at a time.</p>
-        <div className="start-details"><div><span>01</span><strong>Meet your patient</strong><small>A new case and personality each time.</small></div><div><span>02</span><strong>Have a conversation</strong><small>Speak naturally or write at your own pace.</small></div><div><span>03</span><strong>Reflect and grow</strong><small>Review your history and communication.</small></div></div>
-        <button className="primary" disabled={starting} onClick={() => onStart({})}>
-          {starting ? "Calling the patient in…" : <>Start consultation <span aria-hidden="true">↗</span></>}
-        </button>
-        <p className="start-footnote">A safe space to practice. Your patient is AI-generated.</p>
-        <ChatHistory devMode={devMode} busy={starting} onOpen={onOpen} onRetry={onRetry} />
-        {devMode && <DevStartOptions starting={starting} onStart={onStart} />}
+      <section className="case-card" aria-labelledby="practice-title">
+        <div className="start-overview">
+          <div className="start-copy">
+            <h1 id="practice-title">Practice a consultation</h1>
+            <p>Take a patient history by voice or text, then review feedback on your questions.</p>
+            <button type="button" className="primary" disabled={starting} onClick={() => onStart({})}>
+              {starting ? "Starting consultation…" : "Start consultation"}
+            </button>
+            <p className="start-disclosure">Patients are AI-generated. Voice audio is not saved.</p>
+          </div>
+          <img className="start-room" src="/assets/consultation-room.webp" alt="" width={1672} height={941} />
+        </div>
+        <ChatHistory coachingMode={coachingMode} busy={starting} onOpen={onOpen} onRetry={onRetry} />
+        {coachingMode && <DevStartOptions starting={starting} onStart={onStart} />}
       </section>
     </main>
   );
@@ -62,7 +65,7 @@ function DevStartOptions({ starting, onStart }: Pick<Props, "starting" | "onStar
   if (!options) return null;
   return (
     <div className="dev-start">
-      <h2>Developer: choose instead of random</h2>
+      <h2>Choose a practice case</h2>
       <div className="dev-grid">
         <label>
           Case

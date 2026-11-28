@@ -8,7 +8,7 @@ import VoicePlayback from "./VoicePlayback";
 
 interface Props {
   branch: BranchDetail | null;
-  devMode: boolean;
+  coachingMode: boolean;
   pendingText: string | null;
   selectedId: string | null;
   onSelect: (exchangeId: string) => void;
@@ -25,7 +25,7 @@ interface Props {
 
 const MAX_LENGTH = 1000;
 
-export default function ChatView({ branch, devMode, pendingText, selectedId, onSelect, onFork, onSend, onReveal, onPlayback, disabled = false, showComposer = true, coaching }: Props) {
+export default function ChatView({ branch, coachingMode, pendingText, selectedId, onSelect, onFork, onSend, onReveal, onPlayback, disabled = false, showComposer = true, coaching }: Props) {
   const [draft, setDraft] = useState("");
   const [voiceAvailable, setVoiceAvailable] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -64,15 +64,13 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
     <>
       <div className="chat-list" ref={listRef}>
         {count === 0 && !pendingText && (
-          <p className="empty-hint">
-            The transcript appears here. Introduce yourself to start, e.g. "Hello, I'm Dr Lee. What brings you in today?"
-          </p>
+          <p className="empty-hint">Start by introducing yourself and asking what brought the patient in.</p>
         )}
         {branch.exchanges.map((ex) => (
           <ExchangeBlock
             key={ex.id}
             exchange={ex}
-            devMode={devMode}
+            coachingMode={coachingMode}
             voiceAvailable={voiceAvailable}
             selected={ex.id === selectedId}
             isForkPoint={ex.id === branch.forked_from_exchange_id}
@@ -115,7 +113,7 @@ export default function ChatView({ branch, devMode, pendingText, selectedId, onS
 
 interface BlockProps {
   exchange: ExchangeView;
-  devMode: boolean;
+  coachingMode: boolean;
   voiceAvailable: boolean;
   selected: boolean;
   isForkPoint: boolean;
@@ -127,7 +125,7 @@ interface BlockProps {
   coaching?: TurnCoaching;
 }
 
-function ExchangeBlock({ exchange, devMode, voiceAvailable, selected, isForkPoint, onSelect, onFork, onReveal, disabled, onPlayback, coaching }: BlockProps) {
+function ExchangeBlock({ exchange, coachingMode, voiceAvailable, selected, isForkPoint, onSelect, onFork, onReveal, disabled, onPlayback, coaching }: BlockProps) {
   const newFacts = exchange.debug.said.length;
   return (
     <div className={selected ? "exchange selected" : "exchange"}>
@@ -139,9 +137,9 @@ function ExchangeBlock({ exchange, devMode, voiceAvailable, selected, isForkPoin
         <div className="bubble-meta">
           {exchange.playback === "partial" && <span className="badge warn">partially played</span>}
           {exchange.walked_out && <span className="badge warn">patient left</span>}
-          {devMode && exchange.debug.fallback_used && <span className="badge warn">safe fallback</span>}
-          {devMode && newFacts > 0 && <span className="badge ok">+{newFacts} fact{newFacts > 1 ? "s" : ""}</span>}
-          {devMode && (
+          {coachingMode && exchange.debug.fallback_used && <span className="badge warn">safe fallback</span>}
+          {coachingMode && newFacts > 0 && <span className="badge ok">+{newFacts} fact{newFacts > 1 ? "s" : ""}</span>}
+          {coachingMode && (
             <button className="link" onClick={(e) => { e.stopPropagation(); onSelect(); }}>
               Why?
             </button>

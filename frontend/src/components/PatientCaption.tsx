@@ -24,6 +24,7 @@ export default function PatientCaption({ text, audio }: Props) {
         setIndex(chunkAt(chunks, audio.currentTime / audio.duration));
       }
     };
+    sync();
     audio.addEventListener("timeupdate", sync);
     audio.addEventListener("ended", sync);
     return () => {

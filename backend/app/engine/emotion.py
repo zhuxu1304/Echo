@@ -20,7 +20,7 @@ Reaction = Literal["pleased", "relieved", "confused", "annoyed", "offended", "pu
 WALKOUT_MEAN = 15
 
 _TENSE_PERSONAS = frozenset({"anxious", "embarrassed"})  # get hurt/uneasy rather than angry
-_OFFENSIVE = ("inappropriate", "judgemental", "dismissive")
+_OFFENSIVE = ("inappropriate", "unprofessional", "judgemental", "dismissive")
 _ANNOYING = ("repeat", "leading", "stacked")
 _CONFUSING = ("jargon",)
 

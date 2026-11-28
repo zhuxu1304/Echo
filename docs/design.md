@@ -127,11 +127,12 @@ frontend/          React + Vite + TS
 
 | 信号 | 由谁判定 | 规则 |
 |---|---|---|
-| open_question | 程序（`question_form.py`） | 问题形式分三类：开放 / 聚焦 / 封闭。只有开放式（"Tell me…"、"How would you describe…"、"What's been going on?"）才算；"How long / How many / What is the name…" 属于聚焦式，不算。**且上下文要合适**：开场、寒暄或本病例话题才加分；`unlisted` 不加不扣；带 `inappropriate` / `irrelevant` 时不加分 |
+| open_question | 程序（`question_form.py`） | 问题形式分三类：开放 / 聚焦 / 封闭。只有开放式（"Tell me…"、"How would you describe…"、"What's been going on?"）才算；"How long / How many / What is the name…" 属于聚焦式，不算。**且上下文要合适**：开场、寒暄或本病例话题才加分；`unlisted` 不加不扣；带 `inappropriate` / `unprofessional` / `irrelevant` 时不加分 |
 | leading | 程序 | 只认反问尾句（"…, don't you?"）和推定句式（"I assume…"） |
 | jargon | LLM 给出原词 + 程序核对 | 该词必须真的出现在原话里，且不在日常词白名单内（例如 thrush、migraine、cholesterol 不算术语） |
 | repeat | 程序 | 用封闭式问题重复问已回答过的内容；开放式地追问细节不算 |
 | inappropriate | LLM | 性相关、侮辱、骚扰，或没有临床目的的侵入性身体问题 → 大幅扣信任度和好感度（因人格而异），积分 −10；患者被冒犯并划清界限 |
+| unprofessional | LLM | 越过职业边界、为自己谋利：向病人要钱、让病人付账单/房租、借钱、要礼物或私人好处、推销 → 默认信任度 −10、好感度 −8，积分 −6（不设上限）；患者明确拒绝、开始怀疑对方身份，并要求回到问诊 |
 | irrelevant | LLM | 与问诊无关 → 默认关系不变、不扣分，患者表现困惑或反问原因（急躁型例外，小幅扣好感度）。目录里没收录的临床问题不算无关 |
 | empathy、introduction、summary、explanation、judgemental、stacked、dismissive | LLM | 见分类器提示词 |
 

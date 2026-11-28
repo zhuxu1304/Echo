@@ -47,7 +47,9 @@ _SIGNAL_PATTERNS: dict[str, tuple[str, ...]] = {
     "leading": ("do you?", "don't you?", "isn't it?", "i assume", "surely"),
     "dismissive": ("it's nothing", "don't worry about it", "you're overreacting", "calm down"),
     "inappropriate": ("suck my", "fuck", "shut up", "idiot", "bitch", "sexy", "your vagina"),
-    "irrelevant": ("your money", "give me money", "bitcoin", "lottery"),
+    "unprofessional": ("your money", "give me money", "pay me", "pay my", "lend me", "buy me",
+                       "my rent", "rental bill", "my bill"),
+    "irrelevant": ("bitcoin", "lottery"),
 }
 
 

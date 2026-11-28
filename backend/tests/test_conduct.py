@@ -70,7 +70,7 @@ def test_generator_is_told_to_react_to_offence(case, downplayer):
 async def test_offline_classifier_flags_offence_and_off_topic(case):
     clf = KeywordClassifier()
     assert "inappropriate" in (await clf.classify(case, "suck my D!", ())).signals
-    off = await clf.classify(case, "do you want to give me all your money for nothing?", ())
+    off = await clf.classify(case, "What do you think about bitcoin?", ())
     assert "irrelevant" in off.signals
 
 
@@ -111,3 +111,78 @@ class TestContextGatedOpenQuestion:
         empathic = "I know this can feel awkward, and it's completely normal. Have you had any thrush?"
         assert "leading" not in self._signals(case, ("assoc.other",), empathic, ("empathy", "leading"))
         assert "leading" in self._signals(case, ("smoking.status",), "You don't smoke, do you?")
+
+
+class TestUnprofessionalConduct:
+    """Asking the patient for money or favours crosses a professional boundary."""
+
+    RENT = "Can you please pay me the 200 rental bill for now so I can continue my treatment?"
+
+    def test_drops_trust_and_rapport(self, case, downplayer):
+        up = update_relationship(downplayer, ("unprofessional",), _state(60, 69))
+        assert (up.trust_after, up.rapport_after) == (50, 61)  # base -10 / -8
+
+    def test_costs_score(self, case):
+        rel = RelationshipUpdate(signals=("unprofessional",))
+        ex = make_exchange(student=self.RENT).model_copy(update={"relationship": rel})
+        card = score_branch(case, (ex,), (55, 50))
+        assert [(i.signal, i.points) for i in card.items] == [("unprofessional", -6)]
+        assert card.items[0].label == "Crossed a professional boundary"
+        assert card.communication_points == COMMUNICATION_BASE - 6
+
+    def test_is_not_capped(self, case):
+        rel = RelationshipUpdate(signals=("unprofessional",))
+        path = tuple(
+            make_exchange(student=self.RENT).model_copy(update={"relationship": rel, "id": f"e{i}"})
+            for i in range(3)
+        )
+        assert len(score_branch(case, path, (55, 50)).items) == 3
+
+    def test_generator_is_told_to_refuse(self, case, downplayer):
+        user = prompts.generator_user(_ctx(case, downplayer, ("unprofessional",)), None)
+        assert "professional boundary" in user
+
+    def test_classifier_prompt_files_money_requests_here(self, case):
+        system = prompts.classifier_system(case)
+        line = next(l for l in system.splitlines() if l.strip().startswith("unprofessional ("))
+        assert "money" in line
+        irrelevant = next(l for l in system.splitlines() if l.strip().startswith("irrelevant ("))
+        assert "asking the patient for money" not in irrelevant and "NOT irrelevant" in irrelevant
+
+    async def test_offline_classifier_flags_money_requests(self, case):
+        clf = KeywordClassifier()
+        sig = (await clf.classify(case, self.RENT, ())).signals
+        assert "unprofessional" in sig and "irrelevant" not in sig
+        sig = (await clf.classify(case, "do you want to give me all your money for nothing?", ())).signals
+        assert "unprofessional" in sig
+
+    def test_open_question_gets_no_credit(self, case):
+        from app.engine.relationship import turn_signals
+
+        cls = Classification(topics=("smalltalk",), signals=("unprofessional",))
+        sig = turn_signals(case, cls, _state(50, 50), "How about you lend me some money?")
+        assert sig == ("unprofessional",)
+
+    def test_through_api_lowers_trust(self, client):
+        body = {"case_id": "stable_angina_01", "persona_id": "downplayer", "initial_trust": 55, "initial_rapport": 60}
+        s = client.post("/api/sessions", json=body).json()
+        ex = client.post(f"/api/branches/{s['branches'][0]['id']}/messages", json={"text": self.RENT}).json()
+        rel = ex["debug"]["relationship"]
+        assert "unprofessional" in rel["signals"]
+        assert rel["trust_after"] < 55 and rel["rapport_after"] < 60
+
+    def test_gets_coaching_advice(self, case):
+        from app.analysis.coaching import PROBLEMS, SEVERITY
+
+        rel = RelationshipUpdate(signals=("unprofessional",))
+        ex = make_exchange(student=self.RENT).model_copy(update={"relationship": rel})
+        assert score_branch(case, (ex,), (55, 50)).items[0].tip
+        assert "unprofessional" in PROBLEMS and "unprofessional" in SEVERITY
+
+    def test_patient_looks_offended(self):
+        from app.engine.emotion import patient_emotion
+        from app.engine.types import RelationshipUpdate as Update
+
+        up = Update(signals=("unprofessional",), trust_before=55, trust_after=45,
+                    rapport_before=60, rapport_after=52)
+        assert patient_emotion("downplayer", 45, 52, up).reaction == "offended"

@@ -18,7 +18,7 @@ OPEN_QUESTION = "open_question"
 JARGON = "jargon"
 LEADING = "leading"
 STACKED = "stacked"
-OFF_TOPIC = ("inappropriate", "irrelevant")
+OFF_TOPIC = ("inappropriate", "unprofessional", "irrelevant")
 
 
 def _clamp(value: int) -> int:

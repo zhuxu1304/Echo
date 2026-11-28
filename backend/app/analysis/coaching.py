@@ -50,6 +50,13 @@ PROBLEMS: dict[str, Advice] = {
         "Stay professional even when the conversation is difficult. If you made a mistake, apologise briefly and move on.",
         "I'm sorry, that came out wrong. Let's focus on what's been bothering you.",
     ),
+    "unprofessional": Advice(
+        "Keep professional boundaries",
+        "Asking a patient for money, gifts or personal favours abuses their trust and makes them doubt "
+        "that you are there to help them.",
+        "Never ask a patient for anything for yourself. If you did, apologise and return to their concern.",
+        "I'm sorry, I shouldn't have asked that. Let's get back to why you came in.",
+    ),
     "dismissive": Advice(
         "Take the patient's concerns seriously",
         "Brushing off a worry ('it's nothing', 'calm down') makes patients stop talking and can hide important symptoms.",
@@ -124,7 +131,7 @@ MISSED: dict[str, Advice] = {
 
 # Order in which improvements are shown: the most serious first.
 SEVERITY: tuple[str, ...] = (
-    "inappropriate", "dismissive", "judgemental",
+    "inappropriate", "unprofessional", "dismissive", "judgemental",
     "missed:introduction", "missed:empathy", "missed:explanation",
     "jargon", "leading", "stacked", "repeat",
     "missed:open_question", "missed:summary",

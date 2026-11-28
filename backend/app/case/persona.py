@@ -29,6 +29,7 @@ SIGNALS: tuple[str, ...] = (
     "stacked",
     "dismissive",
     "inappropriate",  # sexual, insulting, harassing or abusive remarks
+    "unprofessional",  # crossing a professional boundary: asking for money or personal favours
     "irrelevant",  # off-topic or absurd remarks unrelated to the consultation
     "repeat",  # computed by the program: re-asking something already answered
 )
@@ -46,6 +47,7 @@ BASE_SIGNAL_WEIGHTS: dict[str, tuple[int, int]] = {
     "stacked": (-2, -3),
     "dismissive": (-8, -6),
     "inappropriate": (-15, -20),
+    "unprofessional": (-10, -8),  # the patient starts doubting the student is a real doctor
     "irrelevant": (0, 0),  # neutral: the patient is puzzled, the relationship does not move
     "repeat": (-2, -4),
 }

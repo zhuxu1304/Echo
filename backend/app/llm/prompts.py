@@ -63,7 +63,8 @@ Map the utterance to topics from the catalogue. Rules:
   judgemental (blames, moralises or criticises the patient),
   dismissive (brushes off or belittles the patient's concern),
   inappropriate (sexual remarks, insults, profanity aimed at the patient, harassment, threats, demeaning language, or intrusive sexual/anatomical questions with no clinical purpose, e.g. asking a male patient whether he has a vagina),
-  irrelevant (off-topic or absurd remarks unrelated to the consultation, e.g. asking the patient for money; normal greetings and polite small talk are NOT irrelevant; a clinical question that is merely missing from the catalogue is NOT irrelevant).
+  unprofessional (the student crosses a professional boundary for their own benefit: asking the patient for money, to pay the student's bills or rent, for loans, gifts, personal favours, or trying to sell them something),
+  irrelevant (off-topic or absurd remarks unrelated to the consultation, e.g. asking about bitcoin or the lottery; requests for money or favours are unprofessional, NOT irrelevant; normal greetings and polite small talk are NOT irrelevant; a clinical question that is merely missing from the catalogue is NOT irrelevant).
 - jargon_terms: the exact technical medical terms from the utterance that a layperson would not understand (empty if none). Everyday words such as doctor, GP, pain, symptoms, medication, tablets, blood pressure, smoke, and common lay names like thrush, migraine, cholesterol, infection, heartburn are NOT jargon.
 - note: one short sentence explaining your choice."""
 
@@ -132,6 +133,11 @@ _CONDUCT_NOTES: dict[str, str] = {
         "patient would: taken aback or offended, set a clear boundary in one or two sentences in your own "
         "style. Do not joke along, do not answer the offensive part and do not reveal anything new."
     ),
+    "unprofessional": (
+        "STUDENT BEHAVIOUR: the student crossed a professional boundary by asking you for money or a "
+        "personal favour. React as a real patient would: refuse clearly, show that this makes you doubt "
+        "them, and insist on getting back to why you came. Do not agree and do not reveal anything new."
+    ),
     "irrelevant": (
         "STUDENT BEHAVIOUR: the remark has nothing to do with your visit. Respond briefly and puzzled "
         "(you may ask why they are asking), and steer back to why you came."
@@ -147,7 +153,7 @@ _RECAP_NOTE = (
 
 
 def _conduct_note(signals: tuple[str, ...], allowed_new: tuple[object, ...] = ()) -> str:
-    notes = [_CONDUCT_NOTES[s] for s in ("inappropriate", "irrelevant") if s in signals]
+    notes = [_CONDUCT_NOTES[s] for s in ("inappropriate", "unprofessional", "irrelevant") if s in signals]
     if "summary" in signals and not allowed_new:
         notes.append(_RECAP_NOTE)
     return ("\n" + notes[0] + "\n") if notes else ""

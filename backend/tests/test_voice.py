@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import io
+import wave
 from types import SimpleNamespace
 
 import pytest
@@ -74,8 +76,9 @@ def test_unplayed_voice_response_does_not_disclose_and_blocks_followup(client):
 
 
 class FakeConnection:
-    def __init__(self, transcript):
+    def __init__(self, transcript, pcm=b"\x00\x00"):
         self.transcript = transcript
+        self.pcm = pcm
         self.sent = []
 
     async def __aenter__(self): return self
@@ -84,7 +87,7 @@ class FakeConnection:
     def __aiter__(self): return self.events()
 
     async def events(self):
-        yield SimpleNamespace(type="response.output_audio.delta", delta=base64.b64encode(b"\x00\x00").decode())
+        yield SimpleNamespace(type="response.output_audio.delta", delta=base64.b64encode(self.pcm).decode())
         yield SimpleNamespace(type="response.output_audio_transcript.done", transcript=self.transcript)
         yield SimpleNamespace(type="response.done", response=SimpleNamespace(status="completed"))
 
@@ -92,13 +95,36 @@ class FakeConnection:
 @pytest.mark.asyncio
 async def test_speech_rejects_changed_words_and_uses_state(downplayer):
     conn = FakeConnection("I have a fever")
-    client = SimpleNamespace(realtime=SimpleNamespace(connect=lambda **kwargs: conn))
+    retry = FakeConnection("I have a fever")
+    attempts = iter((conn, retry))
+    client = SimpleNamespace(realtime=SimpleNamespace(connect=lambda **kwargs: next(attempts)))
     voice = OpenAIVoice(client, "gpt-transcribe", "gpt-realtime-2.1-mini")
     with pytest.raises(LLMError, match="did not match"):
         await voice.speak("I have no fever", downplayer, 30, 20, "male", 58)
     instructions = conn.sent[0]["session"]["instructions"]
     assert "guarded" in instructions and "cool and curt" in instructions
     assert conn.sent[1]["item"]["content"][0]["text"] == "I have no fever"
+    assert retry.sent == conn.sent
+
+
+def test_speech_endpoint_retries_mismatched_audio(client):
+    session = client.post("/api/sessions", json={}).json()
+    branch = session["branches"][0]["id"]
+    exchange = client.post(f"/api/branches/{branch}/messages", json={"text": "Hello"}).json()
+    first = FakeConnection("An unrelated transcript")
+    retry = FakeConnection(exchange["patient_text"], pcm=b"\x01\x00")
+    attempts = iter((first, retry))
+    realtime = SimpleNamespace(connect=lambda **kwargs: next(attempts))
+    client.app.state.container.voice = OpenAIVoice(
+        SimpleNamespace(realtime=realtime), "gpt-transcribe", "gpt-realtime-2.1-mini",
+    )
+
+    response = client.post(f"/api/voice/exchanges/{exchange['id']}/speech")
+
+    assert response.status_code == 200
+    assert retry.sent == first.sent
+    with wave.open(io.BytesIO(response.content), "rb") as wav:
+        assert wav.readframes(wav.getnframes()) == b"\x01\x00"
 
 
 @pytest.mark.asyncio

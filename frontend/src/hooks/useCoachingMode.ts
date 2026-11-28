@@ -6,16 +6,16 @@ function readStored(): boolean {
   try {
     return window.localStorage.getItem(STORAGE_KEY) === "true";
   } catch {
-    return false; // storage unavailable (e.g. privacy mode): default to student view
+    return false; // storage unavailable (e.g. privacy mode): default to immersive practice
   }
 }
 
-/** Developer mode ("god view") flag, persisted in localStorage. */
-export function useDevMode(): [boolean, (value: boolean) => void] {
-  const [devMode, setDevMode] = useState<boolean>(readStored);
+/** Practice mode preference. Keep the storage key used by earlier versions. */
+export function useCoachingMode(): [boolean, (value: boolean) => void] {
+  const [coachingMode, setCoachingMode] = useState<boolean>(readStored);
 
   const update = useCallback((value: boolean) => {
-    setDevMode(value);
+    setCoachingMode(value);
     try {
       window.localStorage.setItem(STORAGE_KEY, String(value));
     } catch {
@@ -23,5 +23,5 @@ export function useDevMode(): [boolean, (value: boolean) => void] {
     }
   }, []);
 
-  return [devMode, update];
+  return [coachingMode, update];
 }

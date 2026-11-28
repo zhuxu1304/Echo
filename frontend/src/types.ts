@@ -117,6 +117,26 @@ export interface SessionView {
   branches: BranchView[];
 }
 
+/** A past consultation in the chat history: continue it while open, fork a retry once ended. */
+export interface SessionSummary {
+  id: string;
+  case_id: string;
+  case_title: string;
+  patient_name: string;
+  patient_age: number;
+  created_at: string;
+  last_activity: string;
+  status: "open" | "ended";
+  turns: number;
+  branch_count: number;
+  /** Most recently active branch that still accepts questions. */
+  resume_branch_id: string | null;
+  /** When every branch has ended: the turn a new attempt forks from. */
+  retry_exchange_id: string | null;
+  last_student_text: string | null;
+  diagnosis: string | null;
+}
+
 export interface FactEvidence {
   fact_id: string;
   topic_label: string;

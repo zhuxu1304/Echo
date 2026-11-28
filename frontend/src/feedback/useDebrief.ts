@@ -7,8 +7,8 @@ interface DebriefState {
   error: string | null;
 }
 
-/** Loads the teaching debrief of a branch; refreshes when the branch head changes. */
-export function useDebrief(branchId: string | null, headId: string | null, enabled: boolean): DebriefState {
+/** Loads the teaching debrief again when the turn, playback, or completion state changes. */
+export function useDebrief(branchId: string | null, revision: string, enabled: boolean): DebriefState {
   const [state, setState] = useState<DebriefState>({ debrief: null, error: null });
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useDebrief(branchId: string | null, headId: string | null, enabl
       .then((debrief) => { if (!cancelled) setState({ debrief, error: null }); })
       .catch((err) => { if (!cancelled) setState({ debrief: null, error: errorText(err) }); });
     return () => { cancelled = true; };
-  }, [branchId, headId, enabled]);
+  }, [branchId, revision, enabled]);
 
   return state;
 }

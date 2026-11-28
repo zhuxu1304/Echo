@@ -39,16 +39,17 @@ export default function TextComposer({ disabled, pendingText, disabledHint, onSe
         id="question-input"
         value={draft}
         rows={1}
-        placeholder={disabled && disabledHint ? disabledHint : "Type a question… (Enter to send)"}
+        placeholder={disabled && disabledHint ? disabledHint : "Type a question"}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}
         disabled={disabled}
         aria-invalid={tooLong || undefined}
+        aria-describedby={tooLong ? "question-limit" : undefined}
       />
       <button type="submit" className="send-button" disabled={blocked || !draft.trim() || tooLong}>
         Send
       </button>
-      {tooLong && <small className="warn-text">Please keep it under {MAX_LENGTH} characters.</small>}
+      {tooLong && <small className="warn-text" id="question-limit">Use {MAX_LENGTH} characters or fewer.</small>}
     </form>
   );
 }

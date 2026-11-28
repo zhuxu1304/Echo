@@ -22,7 +22,11 @@ export default function VoicePlayback({ exchangeId, disabled, onPlayback }: { ex
   };
   return <div className="voice-playback" onClick={(event) => event.stopPropagation()}>
     {!url && <button type="button" className="link" disabled={busy || disabled} onClick={() => void generate()}>{busy ? "Preparing voice…" : "Listen to patient"}</button>}
-    {url && <audio controls src={url} aria-label="AI-generated patient voice" onPlay={(event) => { if (disabled) event.currentTarget.pause(); else onPlayback(exchangeId, true, event.currentTarget); }} onPause={(event) => onPlayback(exchangeId, false, event.currentTarget)} onEnded={(event) => onPlayback(exchangeId, false, event.currentTarget)} />}
+    {url && <audio controls src={url} aria-label="AI-generated patient voice"
+      onPlay={(event) => { if (disabled) event.currentTarget.pause(); }}
+      onPlaying={(event) => { if (disabled) event.currentTarget.pause(); else onPlayback(exchangeId, true, event.currentTarget); }}
+      onPause={(event) => onPlayback(exchangeId, false, event.currentTarget)}
+      onEnded={(event) => onPlayback(exchangeId, false, event.currentTarget)} />}
     {error && <span className="warn-text" role="alert">{error}</span>}
   </div>;
 }

@@ -59,11 +59,3 @@ export function reactionFor(emotion: PatientEmotion | null): Reaction | null {
   if (emotion.mood === "leaving") return { face: "😡", gesture: "handup", seconds: 4 };
   return emotion.reaction ? REACTIONS[emotion.reaction] : null;
 }
-
-/** Talking hands only when the patient is engaged or agitated, not when withdrawn. */
-export function gesturesWhileSpeaking(emotion: PatientEmotion | null): number {
-  const mood = emotion?.mood ?? "neutral";
-  if (mood === "hurt" || mood === "uneasy" || mood === "guarded") return .2;
-  if (mood === "irritated" || mood === "leaving" || mood === "warm") return .8;
-  return .5;
-}

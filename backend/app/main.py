@@ -26,6 +26,7 @@ from app.llm.openai_json import JsonLLM
 from app.storage.repository import InvalidForkError, NotFoundError, Repository
 from app.voice import OpenAIVoice
 from app.api.voice_routes import voice_router
+from app.api.history_routes import history_router
 
 logger = logging.getLogger("moodpatient")
 
@@ -99,6 +100,7 @@ def create_app(
     app.include_router(router)
     app.include_router(dev_router)
     app.include_router(voice_router)
+    app.include_router(history_router)
     p = settings.provider
     logger.info(
         "MoodPatient started in %s mode (classifier=%s, generator=%s, verifier=%s)",

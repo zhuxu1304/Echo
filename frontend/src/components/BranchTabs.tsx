@@ -8,20 +8,20 @@ interface Props {
 }
 
 export default function BranchTabs({ branches, activeId, onSelect, disabled = false }: Props) {
+  if (branches.length < 2) return null;
+
   return (
-    <div className="branch-tabs" role="tablist">
+    <div className="branch-tabs" role="group" aria-label="Consultation attempts">
       {branches.map((b) => (
         <button
           key={b.id}
-          role="tab"
-          aria-selected={b.id === activeId}
+          type="button"
+          aria-pressed={b.id === activeId}
           className={b.id === activeId ? "branch active" : "branch"}
           disabled={disabled}
           onClick={() => onSelect(b.id)}
-          title={b.forked_from_exchange_id ? "Forked branch" : "Original conversation"}
         >
-          {b.forked_from_exchange_id ? "⑂ " : ""}
-          {b.name}
+          {b.forked_from_exchange_id ? b.name : "First attempt"}
         </button>
       ))}
     </div>

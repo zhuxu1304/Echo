@@ -18,9 +18,11 @@ export interface SessionController {
 }
 
 /** Owns the conversation state of one session: branches, active branch, sending, forking. */
-export function useSession(initial: SessionView): SessionController {
+export function useSession(initial: SessionView, initialBranchId?: string): SessionController {
   const [session, setSession] = useState<SessionView>(initial);
-  const [activeBranchId, setActiveBranchId] = useState<string>(initial.branches[0].id);
+  const [activeBranchId, setActiveBranchId] = useState<string>(
+    () => initial.branches.find((b) => b.id === initialBranchId)?.id ?? initial.branches[0].id,
+  );
   const [branch, setBranch] = useState<BranchDetail | null>(null);
   const [pendingText, setPendingText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -15,12 +15,30 @@ from openai import APIError, AsyncOpenAI
 
 from app.config import StructuredOutput
 from app.engine.ports import LLMError
+from app.engine.types import CallUsage
+from app.llm.pricing import estimate_cost
 
 _REASONING_PREFIXES = ("o1", "o3", "o4", "gpt-5", "deepseek-reasoner")
 
 
 def _supports_temperature(model: str) -> bool:
     return not model.startswith(_REASONING_PREFIXES)
+
+
+def _usage(response: Any, model: str, stage: str) -> CallUsage:
+    raw = getattr(response, "usage", None)
+    prompt = int(getattr(raw, "prompt_tokens", 0) or 0)
+    completion = int(getattr(raw, "completion_tokens", 0) or 0)
+    details = getattr(raw, "prompt_tokens_details", None)
+    cached = int(getattr(details, "cached_tokens", 0) or getattr(raw, "prompt_cache_hit_tokens", 0) or 0)
+    return CallUsage(
+        stage=stage,
+        model=model,
+        input_tokens=prompt,
+        cached_tokens=cached,
+        output_tokens=completion,
+        cost_usd=estimate_cost(model, prompt, cached, completion),
+    )
 
 
 def _schema_instruction(schema: dict[str, Any]) -> str:
@@ -53,7 +71,7 @@ class JsonLLM:
         schema_name: str,
         schema: dict[str, Any],
         temperature: float | None = None,
-    ) -> dict[str, Any]:
+    ) -> tuple[dict[str, Any], CallUsage]:
         if self._mode == "json_object":
             system = system + _schema_instruction(schema)
         kwargs: dict[str, Any] = {
@@ -80,7 +98,7 @@ class JsonLLM:
             raise LLMError(f"LLM call '{schema_name}' returned invalid JSON") from exc
         if not isinstance(parsed, dict):
             raise LLMError(f"LLM call '{schema_name}' returned non-object JSON")
-        return parsed
+        return parsed, _usage(response, model, schema_name)
 
 
 def string_array(enum: list[str] | None = None) -> dict[str, Any]:

@@ -193,7 +193,7 @@ topics:
     subtopics:
       - id: meds.current
         label: "Regular medication"
-        description: "Regular prescribed tablets, e.g. for blood pressure"
+        description: "Specifically about regular prescribed tablets, e.g. 'Do you take anything for your blood pressure?' (a general 'Any medication?' is the GROUP meds)"
         keywords: ["regular", "prescribed", "every day", "blood pressure tablet"]
       - id: meds.name
         label: "Name and dose"

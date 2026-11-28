@@ -85,6 +85,7 @@ class AttemptView(BaseModel):
     verified: bool
     verifier_error: str
     disputed_fact_ids: list[str]
+    dispute_reasons: dict[str, str]
     leaked_fact_ids: list[str]
     contradictions: list[str]
     fabrications: list[str]
@@ -99,8 +100,18 @@ class RelationshipView(BaseModel):
     rapport_after: int
 
 
+class UsageView(BaseModel):
+    stage: str
+    model: str
+    input_tokens: int
+    cached_tokens: int
+    output_tokens: int
+    cost_usd: float | None
+
+
 class ExchangeDebug(BaseModel):
     relationship: RelationshipView | None
+    usage: list[UsageView]
     topics: list[str]
     topic_labels: list[str]
     empathy: bool
@@ -221,6 +232,7 @@ def _attempt_view(a: Attempt) -> AttemptView:
         verified=v.checked,
         verifier_error=v.error,
         disputed_fact_ids=list(v.disputed_fact_ids),
+        dispute_reasons=dict(v.dispute_reasons),
         leaked_fact_ids=list(v.leaked_fact_ids),
         contradictions=list(v.contradictions),
         fabrications=list(v.fabrications),
@@ -239,6 +251,7 @@ def exchange_view(case: Case, persona_id: str, ex: ExchangeRecord, turn_number: 
         playback=ex.playback,
         debug=ExchangeDebug(
             relationship=RelationshipView(**ex.relationship.model_dump()) if ex.relationship else None,
+            usage=[UsageView(**u.model_dump()) for u in ex.usage],
             topics=list(c.topics),
             topic_labels=[case.topic_label(t) for t in c.topics],
             empathy=c.empathy,

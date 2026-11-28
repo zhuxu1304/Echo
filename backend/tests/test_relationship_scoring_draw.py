@@ -59,9 +59,13 @@ class TestRelationship:
         assert not detect_repeat(case, Classification(topics=("smoking",)), state(disclosed=("smoking_status",)))
 
     def test_turn_signals_merge_empathy_and_repeat(self, case):
-        cls = Classification(topics=("smoking.amount",), empathy=True, signals=("open_question", "bogus"))
-        sig = turn_signals(case, cls, state(disclosed=("smoking_amount",)))
-        assert sig == ("open_question", "empathy", "repeat")
+        cls = Classification(topics=("smoking.amount",), empathy=True, signals=("jargon", "open_question", "bogus"))
+        sig = turn_signals(case, cls, state(disclosed=("smoking_amount",)), "How much do you smoke?")
+        assert sig == ("jargon", "open_question", "empathy", "repeat")
+
+    def test_classifier_open_question_label_is_overridden_by_grammar(self, case):
+        cls = Classification(topics=("smoking.status",), signals=("open_question",))
+        assert "open_question" not in turn_signals(case, cls, state(), "Do you smoke?")
 
     def test_state_replays_relationship_along_path(self):
         a = with_rel(make_exchange(), ("empathy",), 63, 55)
@@ -137,3 +141,15 @@ class TestDraw:
             draw_session(cases, DrawOverrides(persona_id="nope"))
         with pytest.raises(DrawError):
             draw_session({})
+
+
+def test_downplayer_concerns_need_more_than_introduction_and_open_questions(case, downplayer):
+    """Calibration guard: an introduction plus a couple of open questions must not unlock L3."""
+    best_start = downplayer.initial_trust[1]
+    st = state(best_start, 50)
+    st1 = update_relationship(downplayer, ("introduction", "open_question"), st)
+    st2 = update_relationship(downplayer, ("open_question",), state(st1.trust_after, 50, counts={"introduction": 1, "open_question": 1}))
+    assert st2.trust_after < downplayer.trust_threshold
+    # ...while one empathic remark from the top of the start range is enough.
+    with_empathy = update_relationship(downplayer, ("empathy",), state(best_start, 50))
+    assert with_empathy.trust_after >= downplayer.trust_threshold

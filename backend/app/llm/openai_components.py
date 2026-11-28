@@ -10,7 +10,7 @@ from app.llm import prompts
 from app.llm.openai_json import JsonLLM, object_schema, string_array
 
 
-_CLASSIFIER_SIGNALS = [s for s in SIGNALS if s != "repeat"]
+_CLASSIFIER_SIGNALS = [s for s in SIGNALS if s not in ("repeat", "open_question")]  # decided by the program
 
 
 def _str_tuple(value: object, field: str) -> tuple[str, ...]:
@@ -39,9 +39,9 @@ class OpenAIClassifier:
                 "signals": string_array(_CLASSIFIER_SIGNALS),
             }
         )
-        data = await self._llm.complete(
+        data, usage = await self._llm.complete(
             model=self._model,
-            system=prompts.CLASSIFIER_SYSTEM,
+            system=prompts.classifier_system(case),
             user=prompts.classifier_user(case, utterance, history),
             schema_name="classification",
             schema=schema,
@@ -59,6 +59,7 @@ class OpenAIClassifier:
             needs_clarification=bool(data.get("needs_clarification")),
             note=str(data.get("note", "")),
             signals=signals,
+            usage=usage,
         )
 
 
@@ -69,7 +70,7 @@ class OpenAIGenerator:
 
     async def generate(self, ctx: GenerationContext, feedback: str | None) -> GenerationResult:
         schema = object_schema({"reply": {"type": "string"}, "used_fact_ids": string_array()})
-        data = await self._llm.complete(
+        data, usage = await self._llm.complete(
             model=self._model,
             system=prompts.generator_system(ctx),
             user=prompts.generator_user(ctx, feedback),
@@ -82,7 +83,7 @@ class OpenAIGenerator:
             raise LLMError("Generator returned an empty reply")
         used = _str_tuple(data.get("used_fact_ids"), "used_fact_ids")
         # Invented ids carry no meaning; the verifier still audits the reply text.
-        return GenerationResult(reply=reply, used_fact_ids=_known(ctx, used))
+        return GenerationResult(reply=reply, used_fact_ids=_known(ctx, used), usage=usage)
 
 
 class OpenAIVerifier:
@@ -95,7 +96,16 @@ class OpenAIVerifier:
     ) -> Verification:
         schema = object_schema(
             {
-                "disputed_fact_ids": string_array(),
+                "claim_checks": {
+                    "type": "array",
+                    "items": object_schema(
+                        {
+                            "fact_id": {"type": "string"},
+                            "reason": {"type": "string"},
+                            "conveyed": {"type": "boolean"},
+                        }
+                    ),
+                },
                 "leaked_fact_ids": string_array(),
                 "contradictions": string_array(),
                 "fabrications": string_array(),
@@ -103,24 +113,42 @@ class OpenAIVerifier:
         )
         earlier = tuple(t.patient for t in ctx.history)
         try:
-            data = await self._llm.complete(
+            data, usage = await self._llm.complete(
                 model=self._model,
-                system=prompts.VERIFIER_SYSTEM,
+                system=prompts.verifier_system(ctx.case),
                 user=prompts.verifier_user(ctx, reply, earlier, claimed),
                 schema_name="verification",
                 schema=schema,
                 temperature=0.0,
             )
-            disputed = _str_tuple(data.get("disputed_fact_ids"), "disputed_fact_ids")
+            reasons = _dispute_reasons(data.get("claim_checks"), claimed)
             return Verification(
-                disputed_fact_ids=tuple(i for i in disputed if i in claimed),
+                disputed_fact_ids=tuple(reasons),
+                dispute_reasons=reasons,
                 leaked_fact_ids=_known(ctx, _str_tuple(data.get("leaked_fact_ids"), "l")),
                 contradictions=_str_tuple(data.get("contradictions"), "contradictions"),
                 fabrications=_str_tuple(data.get("fabrications"), "fabrications"),
+                usage=usage,
             )
         except LLMError as exc:
             # Degrade gracefully: the program-level subset check still applies.
             return Verification(checked=False, error=str(exc))
+
+
+def _dispute_reasons(checks: object, claimed: tuple[str, ...]) -> dict[str, str]:
+    """Claimed fact id -> reason, for every claim the verifier says is NOT conveyed."""
+    if checks is None:
+        return {}
+    if not isinstance(checks, list):
+        raise LLMError("Field 'claim_checks' must be a list")
+    disputed: dict[str, str] = {}
+    for check in checks:
+        if not isinstance(check, dict):
+            raise LLMError("Each claim check must be an object")
+        fact_id = check.get("fact_id")
+        if fact_id in claimed and check.get("conveyed") is False:
+            disputed[str(fact_id)] = str(check.get("reason", ""))
+    return disputed
 
 
 def _known(ctx: GenerationContext, ids: tuple[str, ...]) -> tuple[str, ...]:

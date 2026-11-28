@@ -59,6 +59,12 @@ async def main() -> int:
     print(f"Allowed: {outcome.disclosure.allowed_new}  Said: {outcome.said_fact_ids}")
     print(f"Patient: {outcome.patient_text}")
     print(f"Fallback used: {outcome.fallback_used}  Timings (ms): {outcome.timings_ms}")
+    total = 0.0
+    for u in outcome.usage:
+        cost = "unknown price" if u.cost_usd is None else f"${u.cost_usd:.5f}"
+        total += u.cost_usd or 0.0
+        print(f"  usage {u.stage:<15} {u.model:<16} in={u.input_tokens} (cached {u.cached_tokens}) out={u.output_tokens} {cost}")
+    print(f"  estimated turn cost: ${total:.5f} (list-price estimate, verify on the provider's pricing page)")
     for i, a in enumerate(outcome.attempts, 1):
         v = a.verification
         print(f"  attempt {i}: accepted={a.accepted} verified={v.checked} "

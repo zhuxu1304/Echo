@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api";
 import type { GodFact, GodView, TimelinePoint } from "../types";
+import ApiUsage from "./ApiUsage";
 import Meter from "./Meter";
 
 interface Props {
+  sessionId: string;
   branchId: string;
   headId: string | null;
   onJump: (exchangeId: string) => void;
 }
 
-export default function GodViewPanel({ branchId, headId, onJump }: Props) {
+export default function GodViewPanel({ sessionId, branchId, headId, onJump }: Props) {
   const [view, setView] = useState<GodView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +50,8 @@ export default function GodViewPanel({ branchId, headId, onJump }: Props) {
           {p.sensitive_groups.length > 0 && ` Sensitive (${p.sensitive_groups.join(", ")}) need ≥ ${p.sensitive_threshold}.`}
         </p>
       </section>
+
+      <ApiUsage sessionId={sessionId} headId={headId} />
 
       <section>
         <h3>Trust &amp; rapport per turn</h3>

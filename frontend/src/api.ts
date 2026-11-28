@@ -10,6 +10,7 @@ import type {
   SessionOverrides,
   SessionView,
   StructuredHistory,
+  UsageSummary,
 } from "./types";
 
 export class ApiError extends Error {
@@ -72,6 +73,10 @@ export const api = {
   score: (branchId: string) => request<ScoreCard>(`/api/branches/${branchId}/score`),
   devOptions: () => request<DevOptions>("/api/dev/options"),
   godView: (branchId: string) => request<GodView>(`/api/dev/branches/${branchId}/god`),
+  usage: (sessionId?: string) =>
+    request<UsageSummary>(
+      sessionId ? `/api/dev/usage?session_id=${encodeURIComponent(sessionId)}` : "/api/dev/usage",
+    ),
 };
 
 export function errorText(err: unknown): string {

@@ -204,6 +204,7 @@ class Repository:
             timings_ms=outcome.timings_ms,
             created_at=_now(),
             relationship=outcome.relationship,
+            usage=outcome.usage,
         )
         with self._connect() as conn:
             current = conn.execute(
@@ -220,6 +221,18 @@ class Repository:
                 "UPDATE branches SET head_exchange_id = ? WHERE id = ?", (record.id, branch.id)
             )
         return record
+
+    def iter_exchanges(self, session_id: str | None = None) -> Iterator[ExchangeRecord]:
+        """All stored exchanges (optionally of one session), for usage reports."""
+        query = "SELECT record_json FROM exchanges"
+        params: tuple[str, ...] = ()
+        if session_id is not None:
+            query += " WHERE session_id = ?"
+            params = (session_id,)
+        with self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        for row in rows:
+            yield ExchangeRecord.model_validate_json(row["record_json"])
 
     def get_exchange(self, exchange_id: str) -> ExchangeRecord:
         with self._connect() as conn:

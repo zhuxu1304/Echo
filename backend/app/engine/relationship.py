@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from app.case.models import Case
 from app.case.persona import SIGNAL_CAPS, SIGNALS, Persona
+from app.engine.question_form import is_open_question
 from app.engine.state import BranchState
 from app.engine.types import Classification, RelationshipUpdate
 
 REPEAT = "repeat"
+OPEN_QUESTION = "open_question"
 
 
 def _clamp(value: int) -> int:
@@ -30,8 +32,15 @@ def detect_repeat(case: Case, classification: Classification, state: BranchState
     return False
 
 
-def turn_signals(case: Case, classification: Classification, state: BranchState) -> tuple[str, ...]:
-    signals = [s for s in classification.signals if s in SIGNALS and s != REPEAT]
+def turn_signals(
+    case: Case, classification: Classification, state: BranchState, utterance: str = ""
+) -> tuple[str, ...]:
+    """Classifier signals, refined by deterministic program checks (open question, repeat)."""
+    signals = [
+        s for s in classification.signals if s in SIGNALS and s not in (REPEAT, OPEN_QUESTION)
+    ]
+    if is_open_question(utterance):
+        signals.append(OPEN_QUESTION)
     if classification.empathy and "empathy" not in signals:
         signals.append("empathy")
     if detect_repeat(case, classification, state):

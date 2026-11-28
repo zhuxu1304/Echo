@@ -11,7 +11,7 @@ from app.engine.disclosure import decide
 from app.engine.ports import Classifier, GenerationContext, Generator, Verifier
 from app.engine.relationship import turn_signals, update_relationship
 from app.engine.state import DEFAULT_INITIAL, build_state, recent_history
-from app.engine.types import Attempt, ExchangeRecord, TurnOutcome, Verification
+from app.engine.types import Attempt, CallUsage, ExchangeRecord, TurnOutcome, Verification
 
 FALLBACK_REPLY = "Sorry, doctor, I lost my train of thought. What was the question?"
 
@@ -54,7 +54,7 @@ async def run_turn(
     t = time.perf_counter()
     state = build_state(path, initial)
     relationship = update_relationship(
-        persona, turn_signals(case, classification, state), state
+        persona, turn_signals(case, classification, state, utterance), state
     )
     disclosure = decide(case, persona, classification, state, trust=relationship.trust_after)
     timings["disclose"] = _ms(t)
@@ -73,7 +73,8 @@ async def run_turn(
         trust=relationship.trust_after,
         rapport=relationship.rapport_after,
     )
-    attempts = await _generate_with_checks(ctx, components, config, timings)
+    usage: list[CallUsage] = [classification.usage] if classification.usage else []
+    attempts = await _generate_with_checks(ctx, components, config, timings, usage)
     accepted = next((a for a in attempts if a.accepted), None)
     timings["total"] = _ms(started)
 
@@ -86,6 +87,7 @@ async def run_turn(
         fallback_used=accepted is None,
         timings_ms=timings,
         relationship=relationship,
+        usage=tuple(usage),
     )
 
 
@@ -94,12 +96,15 @@ async def _generate_with_checks(
     components: PipelineComponents,
     config: PipelineConfig,
     timings: dict[str, int],
+    usage: list[CallUsage],
 ) -> tuple[Attempt, ...]:
     attempts: list[Attempt] = []
     feedback: str | None = None
     for n in range(1, config.max_attempts + 1):
         t = time.perf_counter()
         result = await components.generator.generate(ctx, feedback)
+        if result.usage:
+            usage.append(result.usage)
         timings[f"generate_{n}"] = _ms(t)
 
         # Unknown ids are ignored here (meaningless claims); known-but-unpermitted ids are leaks.
@@ -110,6 +115,8 @@ async def _generate_with_checks(
         )
         t = time.perf_counter()
         verification = await components.verifier.verify(ctx, result.reply, result.used_fact_ids)
+        if verification.usage:
+            usage.append(verification.usage)
         timings[f"verify_{n}"] = _ms(t)
 
         accepted = not illegal and verification.ok

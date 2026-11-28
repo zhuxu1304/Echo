@@ -47,40 +47,44 @@ CLASSIFIER_SYSTEM = f"""You analyse one utterance of a medical student who is ta
 Map the utterance to topics from the catalogue. Rules:
 - List EVERY topic the utterance asks about; compound questions give several topics.
 - Use a SUBTOPIC id (e.g. "smoking.amount") when the question targets that specific aspect.
-- Use a GROUP id (e.g. "smoking") only when the question is broad about the area ("Tell me about your smoking", "Any medical problems?").
+- Use a GROUP id (e.g. "smoking") when the question is broad about the area ("Tell me about your smoking", "Any medical problems?", "Are you taking any medication?", "Any illnesses in the family?"). Use a SUBTOPIC only when the question names that specific aspect ("anything for your blood pressure?", "what is the tablet called?", "how many a day?").
 - Closed or leading questions map to the same topic ("You don't smoke, do you?" -> smoking.status).
 - Resolve references with the recent conversation ("How long has that been going on?" after talking about smoking -> smoking.duration; after talking about the chest pain -> pain.onset).
 - "{OPEN}": open invitations to talk with no specific target ("What brings you in today?", "How can I help?", "Anything else?", "Go on").
 - "{SMALLTALK}": greetings, introductions, thanks, explanations, consent, small talk without a clinical question.
 - "{UNLISTED}": clinical questions not covered by any catalogue topic.
-- empathy = true only if the student acknowledges or validates the patient's feelings or situation ("That sounds worrying", "I can see this is hard with your job"). Politeness alone ("thanks", "okay") is not empathy.
+- empathy = true only if the student makes a STATEMENT acknowledging or validating the patient's feelings or situation ("That sounds worrying", "I can see this is hard with your job", "It's completely normal to feel awkward about this"). Merely asking about feelings ("Are you worried?") is not empathy. Politeness alone ("thanks", "okay") is not empathy.
 - needs_clarification = true only if the referent is genuinely ambiguous, so a real patient would ask what is meant. Then include only the topics you are confident about.
 - signals: every communication behaviour present in the utterance, from this list:
   introduction (student states their name or role), empathy (as defined above),
-  open_question (invites the patient to talk freely: "how", "what", "tell me about"; not yes/no),
   summary (summarises or checks understanding of what the patient said),
   explanation (explains why they ask or what happens next),
   jargon (medical terms a layperson would not understand, e.g. "dyspnoea", "angina", "photophobia", "polyuria"),
-  judgemental (blames, moralises or criticises the patient), leading (suggests the expected answer: "You don't drink much, do you?"),
+  judgemental (blames, moralises or criticises the patient), leading (presumes the answer, e.g. tag questions or "I assume..." / "You don't drink much, do you?"; an ordinary closed question like "Have you had any thrush?" is NOT leading),
   stacked (three or more separate questions at once), dismissive (brushes off or belittles the patient's concern).
 - note: one short sentence explaining your choice."""
 
 
-def classifier_user(case: Case, utterance: str, history: tuple[HistoryTurn, ...]) -> str:
-    catalogue: list[str] = [
+def _catalogue(case: Case) -> str:
+    lines: list[str] = [
         f"- {OPEN}: open invitation to talk",
         f"- {SMALLTALK}: greetings / small talk / non-clinical",
         f"- {UNLISTED}: clinical question not in this catalogue",
     ]
     for group in case.topics:
-        catalogue.append(f"- {group.id}: [GROUP] {group.label} — {group.description}")
-        catalogue.extend(
-            f"  - {s.id}: {s.label} — {s.description}" for s in group.subtopics
-        )
+        lines.append(f"- {group.id}: [GROUP] {group.label} — {group.description}")
+        lines.extend(f"  - {s.id}: {s.label} — {s.description}" for s in group.subtopics)
+    return "\n".join(lines)
+
+
+def classifier_system(case: Case) -> str:
+    """Static per case, so providers can cache this prefix across turns."""
+    return CLASSIFIER_SYSTEM + "\n\nTOPIC CATALOGUE:\n" + _catalogue(case)
+
+
+def classifier_user(case: Case, utterance: str, history: tuple[HistoryTurn, ...]) -> str:
     return (
-        "TOPIC CATALOGUE:\n"
-        + "\n".join(catalogue)
-        + "\n\nRECENT CONVERSATION:\n"
+        "RECENT CONVERSATION:\n"
         + format_history(history)
         + f"\n\nSTUDENT UTTERANCE TO CLASSIFY:\n{utterance}"
     )
@@ -158,7 +162,7 @@ The case file is the patient's COMPLETE history. Each fact has a status:
 - ALREADY_SAID: was revealed earlier, may be repeated
 - NOT_ALLOWED: must not be revealed yet
 Return:
-- disputed_fact_ids: ids from CLAIMED FACTS whose core point the reply does NOT convey. Omitting minor details or using different words still counts as conveyed. A vague version counts for what it says ("now and then" conveys being a smoker, but not the amount; "no allergies that I know of" conveys having no known allergies).
+- claim_checks: one entry for EACH id in CLAIMED FACTS. Read the reply as the answer to the student's question. "reason": one short sentence; "conveyed": true if the reply's core point matches the fact — different words, vagueness or a missing minor detail still count as conveyed. Example: student "Do you smoke?", reply "Now and then." -> smoking_status conveyed=true (he says he smokes), smoking_amount conveyed=false (no amount given). Student "Any allergies?", reply "None that I know of." -> no known allergies conveyed=true.
 - leaked_fact_ids: NOT_ALLOWED facts whose specific content the reply conveys.
 - contradictions: short descriptions of statements that conflict with a case fact or the patient's earlier replies — including explicitly denying something the case says is true, or giving a different concrete value. Check every time, age, duration, frequency and number in the reply against ALL case facts, including NOT_ALLOWED ones (e.g. "smoked since I was a lad" conflicts with starting at 28).
 - fabrications: short descriptions of NEW positive clinical claims supported by no case fact (symptoms, timings, numbers, medicines, diagnoses, tests, family medical history, amounts of smoking or drinking).
@@ -168,24 +172,28 @@ NOT problems:
 - Non-clinical everyday colour (feelings, jokes, a family member's opinion, weather, traffic), deflections, hedges and questions to the doctor."""
 
 
+def verifier_system(case: Case) -> str:
+    """Static per case (all facts, no per-turn status), so the prefix can be cached."""
+    rows = "\n".join(f"- {f.id}: {f.statement}" for f in case.facts)
+    return VERIFIER_SYSTEM + "\n\nCASE FACTS:\n" + rows
+
+
 def verifier_user(
     ctx: GenerationContext,
     reply: str,
     earlier_replies: tuple[str, ...],
     claimed: tuple[str, ...],
 ) -> str:
-    allowed = {f.id for f in ctx.allowed_new}
-    said = {f.id for f in ctx.already_said}
-    rows = []
-    for f in ctx.case.facts:
-        status = "ALLOWED_NEW" if f.id in allowed else "ALREADY_SAID" if f.id in said else "NOT_ALLOWED"
-        rows.append(f"- {f.id} [{status}]: {f.statement}")
+    allowed = ", ".join(f.id for f in ctx.allowed_new) or "(none)"
+    said = ", ".join(f.id for f in ctx.already_said) or "(none)"
     earlier = "\n".join(f"- {r}" for r in earlier_replies) or "(none)"
     claimed_text = ", ".join(claimed) or "(none)"
     return (
-        "CASE FACTS:\n"
-        + "\n".join(rows)
-        + "\n\nPATIENT'S EARLIER REPLIES IN THIS CONVERSATION:\n"
+        "FACT STATUS THIS TURN:\n"
+        + f"ALLOWED_NEW: {allowed}\n"
+        + f"ALREADY_SAID: {said}\n"
+        + "NOT_ALLOWED: every other case fact\n"
+        + "\nPATIENT'S EARLIER REPLIES IN THIS CONVERSATION:\n"
         + earlier
         + f"\n\nCLAIMED FACTS (the reply says it conveys these): {claimed_text}"
         + f"\n\nSTUDENT SAID:\n{ctx.utterance}\n\nREPLY TO AUDIT:\n{reply}"

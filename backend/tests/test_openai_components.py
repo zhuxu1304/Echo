@@ -48,6 +48,7 @@ async def test_json_object_mode_puts_schema_in_prompt(case):
     system = call["messages"][0]["content"]
     assert "json object" in system and '"needs_clarification"' in system
     assert '"smoking.amount"' in system  # enum of allowed topics is spelled out
+    assert "TOPIC CATALOGUE" in system
     assert call["temperature"] == 0.0
 
 
@@ -91,7 +92,8 @@ async def test_classifier_uses_strict_schema_and_drops_unknown_topics(case):
     assert schema["strict"] is True
     assert "smoking.amount" in schema["schema"]["properties"]["topics"]["items"]["enum"]
     assert call["temperature"] == 0.0
-    assert "TOPIC CATALOGUE" in call["messages"][1]["content"]
+    assert "TOPIC CATALOGUE" in call["messages"][0]["content"]  # static prefix -> cacheable
+    assert "TOPIC CATALOGUE" not in call["messages"][1]["content"]
 
 
 async def test_generator_prompt_contains_only_permitted_facts(case, downplayer):
@@ -121,7 +123,10 @@ async def test_generator_rejects_empty_reply(case, downplayer):
 async def test_verifier_parses_and_marks_statuses(case, downplayer):
     llm, calls = fake_llm(
         {
-            "disputed_fact_ids": ["smoking_status", "not_claimed"],
+            "claim_checks": [
+                {"fact_id": "smoking_status", "reason": "no smoking mentioned", "conveyed": False},
+                {"fact_id": "not_claimed", "reason": "x", "conveyed": False},
+            ],
             "leaked_fact_ids": [],
             "contradictions": [],
             "fabrications": ["mentions asthma"],
@@ -132,10 +137,13 @@ async def test_verifier_parses_and_marks_statuses(case, downplayer):
     )
     assert v.checked and not v.ok
     assert v.disputed_fact_ids == ("smoking_status",)  # only claimed ids can be disputed
+    assert v.dispute_reasons == {"smoking_status": "no smoking mentioned"}
     user = calls.calls[0]["messages"][1]["content"]
-    assert "smoking_status [ALLOWED_NEW]" in user
-    assert "visit_wife [ALREADY_SAID]" in user
-    assert "smoking_amount [NOT_ALLOWED]" in user
+    assert "ALLOWED_NEW: smoking_status" in user
+    assert "ALREADY_SAID: visit_wife" in user
+    assert "NOT_ALLOWED: every other case fact" in user
+    sys_prompt = calls.calls[0]["messages"][0]["content"]
+    assert "- smoking_amount: About 20 cigarettes per day." in sys_prompt  # full case, no status
     assert "CLAIMED FACTS (the reply says it conveys these): smoking_status" in user
     system = calls.calls[0]["messages"][0]["content"]
     assert "COMPLETE history" in system and "never had a stroke" in system
@@ -180,3 +188,26 @@ async def test_generator_lists_deferred_topics_by_label_only(case, downplayer):
     user = calls.calls[0]["messages"][1]["content"]
     assert "TOPICS YOU KEEP VAGUE FOR NOW:\n- Medications: Regular medication\n- Medications: Name and dose" in user
     assert "amlodipine" not in user.lower()
+
+
+async def test_verifier_keeps_conveyed_claims(case, downplayer):
+    llm, calls = fake_llm(
+        {
+            "claim_checks": [{"fact_id": "smoking_status", "reason": "says he smokes", "conveyed": True}],
+            "leaked_fact_ids": [],
+            "contradictions": [],
+            "fabrications": [],
+        }
+    )
+    v = await OpenAIVerifier(llm, "m").verify(context(case, downplayer), "Now and then.", ("smoking_status",))
+    assert v.ok and v.disputed_fact_ids == ()
+    system = calls.calls[0]["messages"][0]["content"]
+    assert 'reply "Now and then."' in system  # the worked example is in the prompt
+    items = calls.calls[0]["response_format"]["json_schema"]["schema"]["properties"]["claim_checks"]["items"]
+    assert list(items["properties"]) == ["fact_id", "reason", "conveyed"]  # reason before verdict
+
+
+async def test_verifier_rejects_malformed_claim_checks(case, downplayer):
+    llm, _ = fake_llm({"claim_checks": "nope", "leaked_fact_ids": [], "contradictions": [], "fabrications": []})
+    v = await OpenAIVerifier(llm, "m").verify(context(case, downplayer), "x", ("smoking_status",))
+    assert v.checked is False and "claim_checks" in v.error

@@ -20,9 +20,9 @@ personas:
       - "Gives exact facts only when asked specifically, sometimes with a reluctant pause ('...well')."
     deflection: "Brushes it off with a dry joke or 'it's nothing, doc' — never denies the fact, just avoids it."
     vague_reply: "Nothing special."
-    initial_trust: [52, 58]
+    initial_trust: [48, 55]
     initial_rapport: [45, 60]
-    trust_threshold: 60
+    trust_threshold: 62
     sensitive_groups: [ice]
     sensitive_threshold: 58
     signal_weights:

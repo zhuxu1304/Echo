@@ -7,6 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
+from app.analysis.usage import UsageSummary, summarize
 from app.api.routes import AppContainer, get_container
 from app.case.persona import Level
 from app.engine.state import build_state, first_disclosures
@@ -138,3 +139,11 @@ def god_view(branch_id: str, c: AppContainer = Depends(require_dev)) -> GodView:
             for f in case.facts
         ],
     )
+
+
+@dev_router.get("/usage", response_model=UsageSummary)
+def usage(session_id: str | None = None, c: AppContainer = Depends(require_dev)) -> UsageSummary:
+    """Token usage and estimated cost, for all sessions or one session."""
+    if session_id is not None:
+        c.repo.get_session(session_id)  # 404 for unknown session
+    return summarize(c.repo.iter_exchanges(session_id))

@@ -106,7 +106,7 @@ export default function Workspace({ initial, devMode }: Props) {
         </nav>
         <div className="panel">
           {tab === "god" && branch && (
-            <GodViewPanel branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
+            <GodViewPanel sessionId={s.id} branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
           )}
           {tab === "debug" && <DebugPanel exchange={selected} />}
           {(tab === "score" || tab === "history") && !canSeeResults && (

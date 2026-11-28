@@ -33,13 +33,24 @@ export interface AttemptView {
   verified: boolean;
   verifier_error: string;
   disputed_fact_ids: string[];
+  dispute_reasons: Record<string, string>;
   leaked_fact_ids: string[];
   contradictions: string[];
   fabrications: string[];
 }
 
+export interface UsageView {
+  stage: string;
+  model: string;
+  input_tokens: number;
+  cached_tokens: number;
+  output_tokens: number;
+  cost_usd: number | null;
+}
+
 export interface ExchangeDebug {
   relationship: RelationshipView | null;
+  usage: UsageView[];
   topics: string[];
   topic_labels: string[];
   empathy: boolean;
@@ -262,4 +273,24 @@ export interface GodView {
   rapport: number;
   timeline: TimelinePoint[];
   facts: GodFact[];
+}
+
+export interface ModelUsage {
+  model: string;
+  calls: number;
+  input_tokens: number;
+  cached_tokens: number;
+  output_tokens: number;
+  cost_usd: number | null;
+}
+
+export interface UsageSummary {
+  turns: number;
+  calls: number;
+  input_tokens: number;
+  cached_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  cost_complete: boolean;
+  by_model: ModelUsage[];
 }

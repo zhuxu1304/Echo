@@ -1,0 +1,642 @@
+# Fictional teaching case: migraine without aura (ICHD-3 1.1).
+# All persons and details are invented. Must be reviewed by a medical mentor.
+
+id: migraine_01
+title: "Recurrent headaches"
+summary: >
+  29-year-old primary school teacher with long-standing episodic one-sided
+  throbbing headaches, now 3-4 attacks per month, with nausea, photophobia and
+  phonophobia, no aura and no red flags. On a combined oral contraceptive.
+working_diagnosis: "Migraine without aura (ICHD-3 1.1), episodic"
+
+presenting_group: headache  # open follow-ups target the chief complaint
+evidence:
+  - >
+    ICHD-3 1.1 Migraine without aura: (A) at least 5 attacks fulfilling B-D;
+    (B) lasting 4-72 h untreated; (C) at least 2 of: unilateral, pulsating,
+    moderate/severe intensity, aggravated by routine physical activity;
+    (D) during headache at least 1 of: nausea and/or vomiting, photophobia AND
+    phonophobia; (E) not better accounted for by another diagnosis.
+    Source: Headache Classification Committee of the IHS, Cephalalgia 2018;38(1):1-211.
+  - >
+    Red-flag screen follows SNNOOP10 (Do TP et al., Neurology 2019;92:134-144):
+    all red flags in this case are negative; the character of the headache is
+    unchanged over years and only the frequency rose during a stressful period.
+  - >
+    Painkiller use on 6-8 days/month stays below the ICHD-3 threshold for
+    medication-overuse headache with simple analgesics (>=15 days/month).
+  - >
+    Absence of aura matters for contraception: combined hormonal contraception
+    is contraindicated in migraine WITH aura (UKMEC 4) but usable without aura
+    (UKMEC 2). Exact category: to be checked by a mentor.
+
+patient:
+  name: "Sophie Wagner"
+  age: 29
+  sex: female
+  setting: "General practice, first consultation about headaches"
+
+sections:
+  - "Presenting complaint"
+  - "History of presenting complaint"
+  - "Associated symptoms & red-flag screen"
+  - "Gynaecological history"
+  - "Past medical history"
+  - "Medications & allergies"
+  - "Family history"
+  - "Social history"
+  - "Patient perspective (ICE)"
+
+topics:
+  - id: visit
+    label: "Reason for attending"
+    section: "Presenting complaint"
+    description: "Why NOW: what prompted the visit today. NOT the open opener 'What brings you in today?' (that is 'open')."
+    keywords: ["why now", "why today", "decide to come"]
+    subtopics:
+      - id: visit.reason
+        label: "Why now"
+        description: "What made the patient decide to come now"
+        keywords: ["why now", "why today", "decide to come", "prompted"]
+
+  - id: headache
+    label: "Headache"
+    section: "History of presenting complaint"
+    description: "General questions about the headaches (tell me more, describe them)"
+    keywords: ["tell me more", "the headache", "headaches", "describe"]
+    subtopics:
+      - id: headache.site
+        label: "Site"
+        description: "Where the headache is (one side, both sides, forehead, back of head)"
+        keywords: ["where", "which side", "one side", "location"]
+      - id: headache.character
+        label: "Character"
+        description: "What the pain feels like (throbbing, pressing, stabbing)"
+        keywords: ["feel like", "throbbing", "pounding", "pressing", "what kind"]
+      - id: headache.onset
+        label: "History / onset"
+        description: "When the headaches first started; how long they have had them"
+        keywords: ["when did", "first start", "how long have you had", "since when"]
+      - id: headache.frequency
+        label: "Frequency"
+        description: "How often attacks happen now and before"
+        keywords: ["how often", "times a month", "frequency", "per month"]
+      - id: headache.duration
+        label: "Attack duration"
+        description: "How long a single attack lasts"
+        keywords: ["how long does it last", "how long do they last", "hours"]
+      - id: headache.severity
+        label: "Severity"
+        description: "How bad the pain is, e.g. 0-10"
+        keywords: ["scale", "how bad", "severe", "out of 10"]
+      - id: headache.activity
+        label: "Effect of activity"
+        description: "Whether physical activity makes it worse; whether they have to stop or lie down"
+        keywords: ["activity", "moving", "stairs", "lie down", "exercise make"]
+      - id: headache.relief
+        label: "Relieving factors"
+        description: "What helps (rest, dark room, sleep, tablets)"
+        keywords: ["helps", "better", "relieve", "ease"]
+      - id: headache.trigger
+        label: "Triggers"
+        description: "What sets attacks off (sleep, meals, stress, food, alcohol)"
+        keywords: ["trigger", "brings it on", "set off", "cause"]
+      - id: headache.pattern
+        label: "Change in pattern"
+        description: "Whether the headaches have changed in character or are getting progressively worse"
+        keywords: ["changed", "different", "getting worse", "pattern"]
+
+  - id: assoc
+    label: "Associated symptoms"
+    section: "Associated symptoms & red-flag screen"
+    description: "Broad questions about other symptoms during attacks"
+    keywords: ["other symptoms", "anything else with it", "along with"]
+    subtopics:
+      - id: assoc.nausea
+        label: "Nausea / vomiting"
+        description: "Feeling sick or vomiting during attacks"
+        keywords: ["nausea", "sick", "vomit", "throw up"]
+      - id: assoc.light
+        label: "Light sensitivity"
+        description: "Whether light bothers them during attacks"
+        keywords: ["light", "bright", "photophobia"]
+      - id: assoc.noise
+        label: "Noise sensitivity"
+        description: "Whether noise bothers them during attacks"
+        keywords: ["noise", "sound", "loud", "phonophobia"]
+      - id: assoc.aura
+        label: "Aura"
+        description: "Visual disturbances, zigzag lines, tingling or speech problems before or during attacks"
+        keywords: ["aura", "zigzag", "flashing", "warning", "visual", "tingling", "speech"]
+      - id: assoc.other
+        label: "Other systems"
+        description: "Any other problems: weight loss, fever, bowel or urinary issues"
+        keywords: ["weight loss", "bowel", "urine", "any other problems"]
+
+  - id: redflags
+    label: "Red-flag screen"
+    section: "Associated symptoms & red-flag screen"
+    description: "Broad screening for dangerous causes of headache"
+    keywords: ["warning signs", "worrying symptoms"]
+    subtopics:
+      - id: redflags.sudden
+        label: "Sudden severe onset"
+        description: "Sudden explosive 'worst ever' or thunderclap headache"
+        keywords: ["sudden", "worst", "thunderclap", "explosive"]
+      - id: redflags.infection
+        label: "Fever / neck stiffness"
+        description: "Fever, stiff neck or rash with the headache"
+        keywords: ["fever", "stiff neck", "neck stiffness", "rash", "temperature"]
+      - id: redflags.neuro
+        label: "Neurological symptoms"
+        description: "Weakness, numbness, confusion, fainting, loss of vision, double vision"
+        keywords: ["weakness", "numb", "confus", "faint", "double vision", "lose your vision"]
+      - id: redflags.positional
+        label: "Waking / positional"
+        description: "Headache waking them from sleep, worse lying down, coughing or straining"
+        keywords: ["wake you", "lying down", "cough", "strain", "morning"]
+      - id: redflags.trauma
+        label: "Head injury"
+        description: "Recent head injury or fall"
+        keywords: ["injury", "hit your head", "fall", "accident"]
+
+  - id: gyn
+    label: "Gynaecological history"
+    section: "Gynaecological history"
+    description: "Broad questions about periods, contraception, pregnancy"
+    keywords: ["gynaecolog", "women's health"]
+    subtopics:
+      - id: gyn.menstrual
+        label: "Periods / link to cycle"
+        description: "Menstrual cycle and whether headaches relate to periods"
+        keywords: ["period", "cycle", "menstrua"]
+      - id: gyn.contraception
+        label: "Contraception"
+        description: "Contraceptive pill or other contraception"
+        keywords: ["contracept", "the pill", "birth control"]
+      - id: gyn.pregnancy
+        label: "Pregnancy"
+        description: "Could they be pregnant; pregnancy plans"
+        keywords: ["pregnan", "planning a family", "children"]
+
+  - id: pmh
+    label: "Past medical history"
+    section: "Past medical history"
+    description: "Broad questions about previous illnesses or health problems"
+    keywords: ["medical history", "health problems", "conditions", "illnesses"]
+    subtopics:
+      - id: pmh.conditions
+        label: "Known conditions"
+        description: "Diagnosed long-term conditions"
+        keywords: ["diagnosed with", "long-term", "chronic"]
+      - id: pmh.surgery
+        label: "Operations / hospital stays"
+        description: "Previous operations or admissions to hospital"
+        keywords: ["operation", "surgery", "hospital"]
+      - id: pmh.checkups
+        label: "Previous assessment"
+        description: "Whether they saw a doctor about the headaches before; any scans"
+        keywords: ["seen a doctor", "scan", "before about this", "investigat"]
+
+  - id: meds
+    label: "Medications"
+    section: "Medications & allergies"
+    description: "Broad question whether they take any medication"
+    keywords: ["medication", "medicine", "tablets", "pills"]
+    subtopics:
+      - id: meds.current
+        label: "Current medication"
+        description: "Medicines taken for the headaches or regularly"
+        keywords: ["take for", "painkiller", "ibuprofen", "regular"]
+      - id: meds.frequency
+        label: "Painkiller frequency"
+        description: "On how many days per month painkillers are taken"
+        keywords: ["how often do you take", "how many days", "days a month"]
+      - id: meds.otc
+        label: "Other medicines / tried before"
+        description: "Other medicines, supplements, or what they tried before"
+        keywords: ["anything else you take", "tried", "supplement", "paracetamol"]
+
+  - id: allergy
+    label: "Allergies"
+    section: "Medications & allergies"
+    description: "Allergies to medicines or anything else"
+    keywords: ["allerg"]
+    subtopics:
+      - id: allergy.drugs
+        label: "Drug allergies"
+        description: "Allergies or reactions to medicines"
+        keywords: ["allerg", "reaction"]
+
+  - id: family
+    label: "Family history"
+    section: "Family history"
+    description: "Broad questions about illnesses in the family"
+    keywords: ["family", "relatives", "run in the family"]
+    subtopics:
+      - id: family.headache
+        label: "Headaches in family"
+        description: "Migraine or headaches in relatives"
+        keywords: ["migraine in the family", "headaches in the family", "mother", "mum"]
+      - id: family.other
+        label: "Other family illnesses"
+        description: "Other illnesses in relatives (blood pressure, stroke, tumours)"
+        keywords: ["father", "dad", "stroke", "siblings"]
+
+  - id: smoking
+    label: "Smoking"
+    section: "Social history"
+    description: "Questions about smoking or tobacco"
+    keywords: ["smoke", "smoking", "cigarette", "tobacco"]
+    subtopics:
+      - id: smoking.status
+        label: "Smoking status"
+        description: "Whether they smoke or ever smoked"
+        keywords: ["do you smoke", "ever smoked", "smoker"]
+
+  - id: alcohol
+    label: "Alcohol"
+    section: "Social history"
+    description: "Questions about drinking alcohol"
+    keywords: ["alcohol", "drink", "wine", "beer"]
+    subtopics:
+      - id: alcohol.status
+        label: "Drinking"
+        description: "Whether and how much they drink"
+        keywords: ["do you drink", "how much do you drink"]
+
+  - id: lifestyle
+    label: "Lifestyle"
+    section: "Social history"
+    description: "Broad questions about lifestyle"
+    keywords: ["lifestyle"]
+    subtopics:
+      - id: lifestyle.caffeine
+        label: "Caffeine"
+        description: "Coffee, tea, energy drinks"
+        keywords: ["coffee", "caffeine", "tea", "energy drink"]
+      - id: lifestyle.sleep
+        label: "Sleep"
+        description: "Sleep quantity and quality"
+        keywords: ["sleep", "bed", "tired"]
+      - id: lifestyle.exercise
+        label: "Exercise"
+        description: "Physical activity"
+        keywords: ["exercise", "sport", "active", "jog"]
+      - id: lifestyle.diet
+        label: "Meals"
+        description: "Eating habits, skipping meals"
+        keywords: ["eat", "meals", "lunch", "diet", "food"]
+
+  - id: social
+    label: "Social circumstances"
+    section: "Social history"
+    description: "Broad questions about work and home life"
+    keywords: ["home life", "social situation", "about yourself"]
+    subtopics:
+      - id: social.occupation
+        label: "Occupation"
+        description: "What they do for work"
+        keywords: ["work", "job", "occupation", "do for a living"]
+      - id: social.living
+        label: "Home situation"
+        description: "Who they live with"
+        keywords: ["live with", "at home", "partner", "married"]
+      - id: social.impact
+        label: "Impact on daily life"
+        description: "How the headaches affect work and daily life, days missed"
+        keywords: ["affect", "impact", "miss work", "time off", "daily life"]
+
+  - id: ice
+    label: "Patient perspective"
+    section: "Patient perspective (ICE)"
+    description: "Broad questions about the patient's own view of the problem"
+    keywords: ["how do you feel about"]
+    subtopics:
+      - id: ice.ideas
+        label: "Ideas"
+        description: "What the patient thinks is causing it"
+        keywords: ["what do you think", "cause", "think it is", "any ideas"]
+      - id: ice.concerns
+        label: "Concerns"
+        description: "What worries the patient about it"
+        keywords: ["worried", "worry", "concern", "afraid", "scared"]
+      - id: ice.expectations
+        label: "Expectations"
+        description: "What the patient hopes for from today's visit"
+        keywords: ["hoping", "expect", "what would you like", "hope to get"]
+
+facts:
+  - id: visit_reason
+    topic: visit.reason
+    level: L0
+    weight: 2
+    statement: "Attends because the headaches have become more frequent and are starting to affect her work."
+    lay: "These headaches are coming more often, and it's starting to affect my work."
+
+  - id: ha_character
+    topic: headache.character
+    level: L1
+    weight: 3
+    statement: "Throbbing, pulsating pain."
+    lay: "It's a throbbing pain, like a heartbeat in my head."
+  - id: ha_site
+    topic: headache.site
+    level: L1
+    weight: 3
+    statement: "Usually one-sided, mostly the left temple, occasionally the right."
+    lay: "Usually one side, mostly here on the left. Sometimes the right."
+  - id: ha_onset
+    topic: headache.onset
+    level: L2
+    weight: 2
+    statement: "Similar headaches since about age 16; more frequent over the last three months."
+    lay: "I've had them since I was about sixteen. They've just got more frequent the last few months."
+  - id: ha_frequency
+    topic: headache.frequency
+    level: L2
+    weight: 3
+    statement: "Currently three to four attacks per month (previously about one per month)."
+    lay: "Three or four a month now. It used to be maybe once a month."
+  - id: ha_duration
+    topic: headache.duration
+    level: L2
+    weight: 3
+    statement: "Attacks last about 6 hours to a full day if untreated."
+    lay: "Half a day, sometimes the whole day if I don't take anything."
+  - id: ha_severity
+    topic: headache.severity
+    level: L2
+    weight: 2
+    statement: "Moderate to severe, about 7/10 at worst."
+    lay: "Seven out of ten when it's bad."
+  - id: ha_activity
+    topic: headache.activity
+    level: L2
+    weight: 3
+    statement: "Worse with physical activity such as climbing stairs; she has to stop and lie down."
+    lay: "Moving makes it worse, even stairs. I just have to lie down."
+  - id: ha_relief
+    topic: headache.relief
+    level: L2
+    weight: 2
+    statement: "Lying in a dark, quiet room and sleeping help; ibuprofen helps partly if taken early."
+    lay: "Lying in a dark room helps, and sleep. Ibuprofen helps a bit if I take it early."
+  - id: ha_trigger
+    topic: headache.trigger
+    level: L2
+    weight: 2
+    statement: "Triggers: lack of sleep, skipping meals, stress; red wine sometimes."
+    lay: "Not sleeping enough, skipping lunch, stress. Red wine sometimes."
+  - id: ha_pattern
+    topic: headache.pattern
+    level: L2
+    weight: 3
+    statement: "Character of the headaches unchanged over the years; only the frequency increased during a stressful period."
+    lay: "They feel the same as always, there are just more of them since work got stressful."
+
+  - id: assoc_nausea
+    topic: assoc.nausea
+    level: L2
+    weight: 3
+    statement: "Nausea with most attacks; has vomited a few times."
+    lay: "I feel sick with most of them. I've been sick a few times."
+  - id: assoc_light
+    topic: assoc.light
+    level: L2
+    weight: 3
+    statement: "Light is painful during attacks (photophobia)."
+    lay: "Light really hurts, I have to close the curtains."
+  - id: assoc_noise
+    topic: assoc.noise
+    level: L2
+    weight: 3
+    statement: "Noise is unbearable during attacks (phonophobia)."
+    lay: "Any noise is unbearable. Which is hard in a classroom."
+  - id: assoc_aura
+    topic: assoc.aura
+    level: L2
+    weight: 3
+    statement: "No visual disturbances, tingling or speech problems before or during attacks (no aura)."
+    lay: "No, nothing like that. No zigzags or tingling, it just starts."
+  - id: assoc_other
+    topic: assoc.other
+    level: L1
+    weight: 1
+    statement: "No other complaints: no weight loss, fever, bowel or urinary problems."
+    lay: "No, everything else is fine."
+
+  - id: rf_sudden
+    topic: redflags.sudden
+    level: L2
+    weight: 3
+    statement: "Never had a sudden, explosive 'worst ever' headache; attacks build up over an hour or so."
+    lay: "No, they build up over an hour or so. Never anything sudden like that."
+  - id: rf_infection
+    topic: redflags.infection
+    level: L2
+    weight: 3
+    statement: "No fever, neck stiffness or rash with the headaches."
+    lay: "No fever, no stiff neck."
+  - id: rf_neuro
+    topic: redflags.neuro
+    level: L2
+    weight: 3
+    statement: "No weakness, numbness, confusion, fainting or loss of vision."
+    lay: "No, nothing like that. No weakness or numbness."
+  - id: rf_positional
+    topic: redflags.positional
+    level: L2
+    weight: 2
+    statement: "Headaches do not wake her from sleep and are not worse lying down, coughing or straining."
+    lay: "They don't wake me up, and lying down actually helps."
+  - id: rf_trauma
+    topic: redflags.trauma
+    level: L2
+    weight: 1
+    statement: "No recent head injury."
+    lay: "No, I haven't hit my head."
+
+  - id: gyn_menstrual
+    topic: gyn.menstrual
+    level: L2
+    weight: 2
+    statement: "Regular periods; about half of the attacks start one to two days before her period."
+    lay: "My periods are regular. Actually, a lot of them come a day or two before my period."
+  - id: gyn_contraception
+    topic: gyn.contraception
+    level: L2
+    weight: 3
+    statement: "Has taken a combined oral contraceptive pill for eight years."
+    lay: "I'm on the pill, the combined one. For about eight years."
+  - id: gyn_pregnancy
+    topic: gyn.pregnancy
+    level: L2
+    weight: 1
+    statement: "Not pregnant; no plans for pregnancy in the next year or two."
+    lay: "No, not pregnant. Not planning that for a while."
+
+  - id: pmh_none
+    topic: pmh.conditions
+    level: L1
+    weight: 1
+    statement: "No long-term illnesses."
+    lay: "No, I'm healthy otherwise."
+  - id: pmh_surgery
+    topic: pmh.surgery
+    level: L2
+    weight: 1
+    statement: "Appendix removed at age 12; no other operations."
+    lay: "Just my appendix out when I was twelve."
+  - id: pmh_checkups
+    topic: pmh.checkups
+    level: L2
+    weight: 1
+    statement: "Saw a doctor about headaches once as a student and was told they were tension headaches; no scans."
+    lay: "Once, as a student. They said tension headaches. No scans or anything."
+
+  - id: meds_current
+    topic: meds.current
+    level: L1
+    weight: 3
+    statement: "Takes ibuprofen 400 mg during attacks."
+    lay: "Ibuprofen, 400, when I get one."
+  - id: meds_frequency
+    topic: meds.frequency
+    level: L2
+    weight: 3
+    requires: [meds_current]
+    statement: "Uses ibuprofen on about 6-8 days per month."
+    lay: "Maybe six, eight days a month."
+  - id: meds_otc
+    topic: meds.otc
+    level: L2
+    weight: 1
+    statement: "No other medicines or supplements; tried paracetamol before, which helped little."
+    lay: "Nothing else. Paracetamol didn't really do anything."
+
+  - id: allergy_penicillin
+    topic: allergy.drugs
+    level: L1
+    weight: 2
+    statement: "Penicillin allergy: rash as a child."
+    lay: "Penicillin. I got a rash from it as a kid."
+
+  - id: family_migraine
+    topic: family.headache
+    level: L2
+    weight: 2
+    statement: "Her mother has migraines."
+    lay: "My mum gets migraines."
+  - id: family_other
+    topic: family.other
+    level: L2
+    weight: 1
+    statement: "Father has high blood pressure; no family history of stroke or brain tumours."
+    lay: "My dad has high blood pressure. Nothing else I know of."
+
+  - id: smoking_status
+    topic: smoking.status
+    level: L1
+    weight: 2
+    statement: "Has never smoked."
+    lay: "No, never."
+
+  - id: alcohol_status
+    topic: alcohol.status
+    level: L1
+    weight: 1
+    statement: "Drinks occasionally: a glass of wine at weekends."
+    lay: "A glass of wine at the weekend, that's it."
+
+  - id: lifestyle_caffeine
+    topic: lifestyle.caffeine
+    level: L2
+    weight: 2
+    statement: "Drinks three to four cups of coffee a day, more in busy weeks."
+    lay: "Three or four coffees a day. More when it's busy."
+  - id: lifestyle_sleep
+    topic: lifestyle.sleep
+    level: L2
+    weight: 2
+    statement: "Irregular sleep, often five to six hours on school nights."
+    lay: "Not great. Five, six hours on school nights."
+  - id: lifestyle_exercise
+    topic: lifestyle.exercise
+    level: L2
+    weight: 1
+    statement: "Jogs about once a week when time allows."
+    lay: "I go jogging once a week, if I manage."
+  - id: lifestyle_meals
+    topic: lifestyle.diet
+    level: L2
+    weight: 1
+    statement: "Often skips lunch on busy school days."
+    lay: "I skip lunch a lot when school's busy."
+
+  - id: social_job
+    topic: social.occupation
+    level: L1
+    weight: 2
+    statement: "Primary school teacher; classroom noise makes attacks worse."
+    lay: "I'm a primary school teacher. Thirty kids, lots of noise."
+  - id: social_living
+    topic: social.living
+    level: L1
+    weight: 1
+    statement: "Lives with her partner, Jonas; no children."
+    lay: "With my partner, Jonas. No kids."
+  - id: social_impact
+    topic: social.impact
+    level: L2
+    weight: 2
+    statement: "Missed two school days this term; feels she is letting colleagues down."
+    lay: "I've missed two days this term. I hate leaving my colleagues in the lurch."
+
+  - id: ice_ideas
+    topic: ice.ideas
+    level: L1
+    weight: 2
+    statement: "Thinks the headaches come from stress and too much screen time marking work."
+    lay: "Stress, probably. And too much screen time doing marking."
+  - id: ice_concern_tumour
+    topic: ice.concerns
+    level: L2
+    weight: 2
+    statement: "Worried it could be a brain tumour after reading online."
+    lay: "I read online that it could be a tumour... that's been on my mind."
+  - id: ice_expectations
+    topic: ice.expectations
+    level: L2
+    weight: 2
+    statement: "Hopes for something stronger than ibuprofen or a way to prevent the attacks."
+    lay: "Something that works better than ibuprofen. Or a way to stop them coming."
+
+persona_overrides:
+  downplayer:
+    level_overrides:
+      ice_concern_tumour: L3
+      social_impact: L3
+    lay_overrides:
+      ha_character: "Just a headache. Bit of a throb."
+      ha_severity: "...Fine, maybe a seven when it's bad."
+      visit_reason: "They're a bit more frequent, that's all. Probably nothing."
+  anxious:
+    level_overrides:
+      ice_concern_tumour: L0
+      family_migraine: L1
+    volunteer_triggers:
+      ice_concern_tumour: [headache, redflags]
+    lay_overrides:
+      ice_concern_tumour: "I keep reading online that it could be a tumour, and now I can't stop thinking about it."
+  embarrassed:
+    level_overrides:
+      gyn_menstrual: L3
+    lay_overrides:
+      gyn_menstrual: "Um... they do seem to come just before my period. Sorry, a bit personal."
+  skeptic:
+    level_overrides:
+      meds_frequency: L3
+  impatient:
+    lay_overrides:
+      visit_reason: "More headaches lately. It's affecting work. I need something that works."

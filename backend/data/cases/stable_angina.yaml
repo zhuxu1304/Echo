@@ -1,0 +1,681 @@
+# Fictional teaching case: typical stable angina (chronic coronary syndrome).
+# All persons and details are invented. Clinical picture follows the classic
+# "typical angina" triad (ESC 2019 CCS guideline) and must be reviewed by a
+# medical mentor before the demo.
+
+id: stable_angina_01
+title: "Chest tightness on exertion"
+summary: >
+  58-year-old lorry driver with three months of exertional chest tightness,
+  relieved by rest. Heavy smoker, poorly controlled hypertension, family
+  history of premature coronary disease.
+working_diagnosis: "Typical (stable) angina pectoris — suspected chronic coronary syndrome"
+
+presenting_group: pain  # open follow-ups target the chief complaint
+evidence:
+  - >
+    Typical angina = all three of: (1) constricting retrosternal discomfort,
+    may radiate to neck, jaw, shoulder or arm; (2) precipitated by physical
+    exertion; (3) relieved by rest or nitrates within ~5 minutes.
+    Source: Knuuti J et al., 2019 ESC Guidelines for the diagnosis and
+    management of chronic coronary syndromes, Eur Heart J 2020;41:407-477.
+  - >
+    Onset ~3 months ago with an unchanged pattern was chosen deliberately:
+    new-onset (within ~2 months) or crescendo angina would be classified as
+    unstable angina, i.e. an acute coronary syndrome rather than a stable case.
+  - >
+    Risk factors used: male sex, age, smoking (30 pack-years), hypertension
+    with poor adherence, borderline untreated cholesterol, obesity, and
+    premature coronary disease in a first-degree male relative (<55 years).
+  - >
+    Patient-perspective items follow the ICE model (Ideas, Concerns,
+    Expectations) of the Calgary-Cambridge consultation guide.
+  - >
+    Commercial (Group 2 / category C1) drivers with angina face driving
+    restrictions in several European licensing systems; this motivates the
+    patient's fear of losing his licence. Exact rules: to be checked.
+
+patient:
+  name: "Peter Brandt"
+  age: 58
+  sex: male
+  setting: "General practice, first consultation about this complaint"
+
+sections:
+  - "Presenting complaint"
+  - "History of presenting complaint"
+  - "Associated symptoms & systems review"
+  - "Past medical history"
+  - "Medications & allergies"
+  - "Family history"
+  - "Social history"
+  - "Patient perspective (ICE)"
+
+# Topic catalogue. A question about a GROUP is broad ("tell me about your
+# smoking"); a question about a SUBTOPIC is specific ("how many a day?").
+topics:
+  - id: visit
+    label: "Reason for attending"
+    section: "Presenting complaint"
+    description: "Why NOW: what prompted the visit today rather than earlier, who pushed for it. NOT the open opener 'What brings you in today?' (that is 'open')."
+    keywords: ["why now", "why today", "made you come", "decide to come"]
+    subtopics:
+      - id: visit.reason
+        label: "Why now"
+        description: "What made the patient decide to come now ('Why did you come in now?', 'Whose idea was it?')"
+        keywords: ["why now", "why today", "made you come", "decide to come", "prompted"]
+
+  - id: pain
+    label: "Chest discomfort"
+    section: "History of presenting complaint"
+    description: "General questions about the chest symptom (tell me more about it, describe it)"
+    keywords: ["tell me more", "the tightness", "the pain", "describe", "your chest"]
+    subtopics:
+      - id: pain.site
+        label: "Site"
+        description: "Where exactly the discomfort is located; can you point to it"
+        keywords: ["where", "point", "location", "which part"]
+      - id: pain.character
+        label: "Character"
+        description: "What the discomfort feels like (sharp, dull, pressure, burning)"
+        keywords: ["feel like", "what kind", "sharp", "dull", "burning", "pressure"]
+      - id: pain.onset
+        label: "Onset"
+        description: "When the symptom first started; how long ago"
+        keywords: ["when did", "first start", "how long ago", "first notice", "since when"]
+      - id: pain.trigger
+        label: "Triggers"
+        description: "What brings it on (exertion, stairs, stress, food, cold)"
+        keywords: ["brings it on", "trigger", "what causes", "when does it come", "stairs", "exercise", "exertion"]
+      - id: pain.duration
+        label: "Episode duration"
+        description: "How long each episode lasts"
+        keywords: ["how long does it last", "how long does each", "minutes", "last for"]
+      - id: pain.frequency
+        label: "Frequency"
+        description: "How often episodes happen"
+        keywords: ["how often", "frequency", "times a week", "every day"]
+      - id: pain.relief
+        label: "Relieving factors"
+        description: "What makes it better or makes it go away"
+        keywords: ["better", "relieve", "go away", "stop it", "ease"]
+      - id: pain.radiation
+        label: "Radiation"
+        description: "Whether it spreads anywhere (arm, jaw, neck, back)"
+        keywords: ["spread", "radiate", "arm", "jaw", "neck", "back", "anywhere else"]
+      - id: pain.severity
+        label: "Severity"
+        description: "How bad it is, e.g. on a scale of 0 to 10"
+        keywords: ["scale", "how bad", "severe", "out of 10", "intensity"]
+      - id: pain.progression
+        label: "Course over time"
+        description: "Whether it is getting worse, more frequent, or staying the same"
+        keywords: ["worse", "getting", "changed", "progress", "more often"]
+      - id: pain.rest
+        label: "Pain at rest / at night"
+        description: "Whether it ever occurs at rest, at night or wakes them up"
+        keywords: ["at rest", "at night", "wake you", "sitting still", "while resting"]
+
+  - id: assoc
+    label: "Associated symptoms"
+    section: "Associated symptoms & systems review"
+    description: "Broad questions about other symptoms that come with it"
+    keywords: ["other symptoms", "anything else with it", "along with"]
+    subtopics:
+      - id: assoc.breath
+        label: "Breathlessness"
+        description: "Shortness of breath, getting out of breath"
+        keywords: ["breath", "breathless", "winded"]
+      - id: assoc.sweat_nausea
+        label: "Sweating / nausea"
+        description: "Sweating, clamminess, feeling sick or vomiting"
+        keywords: ["sweat", "clammy", "nausea", "sick", "vomit"]
+      - id: assoc.palpitations
+        label: "Palpitations"
+        description: "Racing, pounding or irregular heartbeat"
+        keywords: ["palpitation", "heart racing", "pounding", "irregular", "flutter"]
+      - id: assoc.syncope
+        label: "Dizziness / fainting"
+        description: "Light-headedness, dizziness, blackouts, fainting"
+        keywords: ["dizzy", "faint", "black out", "light-headed", "pass out"]
+      - id: assoc.orthopnea
+        label: "Breathlessness lying flat / at night"
+        description: "Breathless when lying flat, number of pillows, waking up gasping"
+        keywords: ["lying flat", "pillows", "wake up breathless", "gasping"]
+      - id: assoc.edema
+        label: "Ankle swelling"
+        description: "Swollen ankles or legs"
+        keywords: ["ankle", "swelling", "swollen", "legs"]
+      - id: assoc.gi
+        label: "Heartburn / relation to food"
+        description: "Heartburn, indigestion, acid reflux, link to eating"
+        keywords: ["heartburn", "indigestion", "reflux", "after eating", "food", "meals"]
+      - id: assoc.cough_fever
+        label: "Cough / fever"
+        description: "Cough, fever, cold or recent infection"
+        keywords: ["cough", "fever", "temperature", "infection", "cold"]
+      - id: assoc.other
+        label: "Other systems"
+        description: "Any other problems: weight loss, rash, bowel, urinary, etc."
+        keywords: ["weight loss", "rash", "bowel", "urine", "waterworks", "any other problems"]
+
+  - id: pmh
+    label: "Past medical history"
+    section: "Past medical history"
+    description: "Broad questions about previous illnesses or health problems"
+    keywords: ["medical history", "health problems", "conditions", "illnesses"]
+    subtopics:
+      - id: pmh.conditions
+        label: "Known conditions"
+        description: "Diagnosed long-term conditions such as high blood pressure"
+        keywords: ["blood pressure", "hypertension", "diagnosed with"]
+      - id: pmh.diabetes
+        label: "Diabetes"
+        description: "Diabetes or high blood sugar"
+        keywords: ["diabetes", "sugar"]
+      - id: pmh.cholesterol
+        label: "Cholesterol"
+        description: "Cholesterol or blood fats"
+        keywords: ["cholesterol", "lipids", "fats"]
+      - id: pmh.surgery
+        label: "Operations / hospital stays"
+        description: "Previous operations or admissions to hospital"
+        keywords: ["operation", "surgery", "hospital"]
+      - id: pmh.checkups
+        label: "Previous check-ups / tests"
+        description: "When they last saw a doctor; any heart tests or ECG before"
+        keywords: ["last saw", "check-up", "checkup", "ecg", "tests before", "heart test"]
+
+  - id: meds
+    label: "Medications"
+    section: "Medications & allergies"
+    description: "Broad question whether they take any medication"
+    keywords: ["medication", "medicine", "tablets", "pills"]
+    subtopics:
+      - id: meds.current
+        label: "Regular medication"
+        description: "Specifically about regular prescribed tablets, e.g. 'Do you take anything for your blood pressure?' (a general 'Any medication?' is the GROUP meds)"
+        keywords: ["regular", "prescribed", "every day", "blood pressure tablet"]
+      - id: meds.name
+        label: "Name and dose"
+        description: "What the medication is called and its dose"
+        keywords: ["called", "name", "dose", "milligram", "how much do you take"]
+      - id: meds.adherence
+        label: "Adherence"
+        description: "Whether they take it regularly or forget doses"
+        keywords: ["forget", "miss", "every day", "regularly", "remember to take"]
+      - id: meds.otc
+        label: "Over-the-counter / supplements"
+        description: "Painkillers, supplements, herbal or other non-prescribed medicines"
+        keywords: ["over the counter", "painkiller", "supplement", "herbal", "anything else you take"]
+
+  - id: allergy
+    label: "Allergies"
+    section: "Medications & allergies"
+    description: "Allergies to medicines or anything else"
+    keywords: ["allerg"]
+    subtopics:
+      - id: allergy.drugs
+        label: "Drug allergies"
+        description: "Allergies or reactions to medicines"
+        keywords: ["allerg", "reaction"]
+
+  - id: family
+    label: "Family history"
+    section: "Family history"
+    description: "Broad questions about illnesses in the family"
+    keywords: ["family", "relatives", "run in the family"]
+    subtopics:
+      - id: family.cardiac
+        label: "Heart disease in family"
+        description: "Heart attacks, heart disease or sudden death in relatives"
+        keywords: ["heart attack", "heart disease", "heart problems in the family", "father", "dad"]
+      - id: family.other
+        label: "Other family illnesses"
+        description: "Other illnesses in parents or siblings (diabetes, stroke, cancer)"
+        keywords: ["mother", "mum", "siblings", "sister", "brother"]
+
+  - id: smoking
+    label: "Smoking"
+    section: "Social history"
+    description: "Broad questions about smoking or tobacco"
+    keywords: ["smoke", "smoking", "cigarette", "tobacco"]
+    subtopics:
+      - id: smoking.status
+        label: "Smoking status"
+        description: "Whether they smoke at all, currently or in the past"
+        keywords: ["do you smoke", "ever smoked", "smoker"]
+      - id: smoking.amount
+        label: "Amount"
+        description: "How many cigarettes per day"
+        keywords: ["how many", "per day", "a day", "packs", "how much do you smoke"]
+      - id: smoking.duration
+        label: "Duration"
+        description: "For how many years they have smoked; age they started"
+        keywords: ["how long have you", "how many years", "when did you start"]
+      - id: smoking.quit
+        label: "Quit attempts"
+        description: "Previous attempts to stop smoking"
+        keywords: ["quit", "stop smoking", "tried to stop", "give up"]
+
+  - id: alcohol
+    label: "Alcohol"
+    section: "Social history"
+    description: "Broad questions about drinking alcohol"
+    keywords: ["alcohol", "drink", "beer", "wine"]
+    subtopics:
+      - id: alcohol.status
+        label: "Drinking status"
+        description: "Whether they drink alcohol at all"
+        keywords: ["do you drink"]
+      - id: alcohol.amount
+        label: "Amount"
+        description: "How much and how often they drink"
+        keywords: ["how much do you drink", "how many drinks", "units", "how often do you drink"]
+
+  - id: lifestyle
+    label: "Lifestyle"
+    section: "Social history"
+    description: "Broad questions about lifestyle, diet, activity"
+    keywords: ["lifestyle"]
+    subtopics:
+      - id: lifestyle.exercise
+        label: "Physical activity"
+        description: "Exercise, sport, activity levels"
+        keywords: ["exercise", "sport", "active", "walk"]
+      - id: lifestyle.diet
+        label: "Diet"
+        description: "What they usually eat"
+        keywords: ["diet", "eat", "food"]
+      - id: lifestyle.weight
+        label: "Weight"
+        description: "Body weight, weight change"
+        keywords: ["weight", "weigh", "kilos"]
+
+  - id: social
+    label: "Social circumstances"
+    section: "Social history"
+    description: "Broad questions about work and home life"
+    keywords: ["home life", "social situation", "about yourself"]
+    subtopics:
+      - id: social.occupation
+        label: "Occupation"
+        description: "What they do for work"
+        keywords: ["work", "job", "occupation", "do for a living"]
+      - id: social.living
+        label: "Home situation"
+        description: "Who they live with, family at home"
+        keywords: ["live with", "at home", "married", "children", "wife"]
+      - id: social.driving
+        label: "Driving / licence"
+        description: "Driving, type of licence, dependence on driving"
+        keywords: ["licence", "license", "drive", "driving"]
+
+  - id: ice
+    label: "Patient perspective"
+    section: "Patient perspective (ICE)"
+    description: "Broad questions about the patient's own view of the problem"
+    keywords: ["how do you feel about"]
+    subtopics:
+      - id: ice.ideas
+        label: "Ideas"
+        description: "What the patient thinks is causing it"
+        keywords: ["what do you think", "cause", "think it is", "any ideas"]
+      - id: ice.concerns
+        label: "Concerns"
+        description: "What worries or concerns the patient about it"
+        keywords: ["worried", "worry", "concern", "afraid", "scared"]
+      - id: ice.expectations
+        label: "Expectations"
+        description: "What the patient hopes for from today's visit"
+        keywords: ["hoping", "expect", "what would you like", "hope to get"]
+
+# Facts. level = baseline disclosure threshold:
+#   L0  may be volunteered (open question, or its group is being discussed)
+#   L1  disclosed when the group or the subtopic is asked about
+#   L2  disclosed only when the specific subtopic is asked about
+#   L3  specific subtopic AND the student has shown empathy in this branch
+# `lay` is a phrasing hint for the generator; `statement` is the clinical note.
+facts:
+  - id: visit_wife
+    topic: visit.reason
+    level: L0
+    weight: 2
+    statement: "Attends because his wife insisted after she saw him stop on the stairs holding his chest last week."
+    lay: "My wife made me come. She saw me stop on the stairs last week, holding my chest."
+
+  - id: pain_character
+    topic: pain.character
+    level: L0
+    weight: 3
+    statement: "Tight, pressing, heavy discomfort in the chest."
+    lay: "A tightness, like something heavy pressing on my chest."
+  - id: pain_site
+    topic: pain.site
+    level: L1
+    weight: 2
+    statement: "Located centrally, behind the breastbone."
+    lay: "Right here in the middle, behind the breastbone."
+  - id: pain_trigger
+    topic: pain.trigger
+    level: L1
+    weight: 3
+    statement: "Brought on by exertion: climbing stairs and carrying crates at work."
+    lay: "When I climb the stairs or carry the crates at the depot."
+  - id: pain_onset
+    topic: pain.onset
+    level: L2
+    weight: 2
+    statement: "First noticed about three months ago."
+    lay: "About three months now, since the end of the summer."
+  - id: pain_duration
+    topic: pain.duration
+    level: L2
+    weight: 2
+    statement: "Each episode lasts about two to five minutes."
+    lay: "A couple of minutes, five at most."
+  - id: pain_frequency
+    topic: pain.frequency
+    level: L2
+    statement: "Two to three episodes per week, always during exertion."
+    lay: "Two or three times a week, always when I'm working hard."
+  - id: pain_relief
+    topic: pain.relief
+    level: L2
+    weight: 3
+    statement: "Settles within a few minutes of stopping and resting."
+    lay: "If I stop and stand still for a few minutes, it goes away."
+  - id: pain_radiation
+    topic: pain.radiation
+    level: L2
+    weight: 2
+    statement: "Sometimes radiates to the left arm."
+    lay: "Sometimes it goes down into my left arm."
+  - id: pain_severity
+    topic: pain.severity
+    level: L2
+    statement: "Rated about 5/10 at worst."
+    lay: "Maybe a five out of ten at its worst."
+  - id: pain_progression
+    topic: pain.progression
+    level: L2
+    weight: 3
+    statement: "Pattern unchanged since onset; not getting worse or more frequent."
+    lay: "It's been about the same the whole time, not getting worse."
+  - id: pain_rest
+    topic: pain.rest
+    level: L2
+    weight: 3
+    statement: "Never occurs at rest or at night."
+    lay: "Never when I'm sitting or lying down, never at night."
+
+  - id: assoc_breath
+    topic: assoc.breath
+    level: L2
+    weight: 2
+    statement: "Mild breathlessness accompanying the tightness on exertion; none at rest."
+    lay: "I get a bit puffed when it comes, but I'm fine sitting down."
+  - id: assoc_sweat_nausea
+    topic: assoc.sweat_nausea
+    level: L2
+    statement: "No sweating or nausea."
+    lay: "No, no sweating, not feeling sick."
+  - id: assoc_palpitations
+    topic: assoc.palpitations
+    level: L2
+    statement: "No palpitations."
+    lay: "No, my heart doesn't race or anything."
+  - id: assoc_syncope
+    topic: assoc.syncope
+    level: L2
+    weight: 2
+    statement: "No dizziness, light-headedness or fainting."
+    lay: "No, never dizzy, never fainted."
+  - id: assoc_orthopnea
+    topic: assoc.orthopnea
+    level: L2
+    statement: "Sleeps flat on one pillow; no nocturnal breathlessness."
+    lay: "I sleep on one pillow, no trouble breathing at night."
+  - id: assoc_edema
+    topic: assoc.edema
+    level: L2
+    statement: "No ankle swelling."
+    lay: "No, my ankles are fine."
+  - id: assoc_gi
+    topic: assoc.gi
+    level: L2
+    statement: "No heartburn; the discomfort is not related to meals."
+    lay: "No heartburn, and it's nothing to do with eating."
+  - id: assoc_cough_fever
+    topic: assoc.cough_fever
+    level: L2
+    statement: "No cough, fever or recent infection."
+    lay: "No cough, no fever, haven't been ill."
+  - id: assoc_ros_other
+    topic: assoc.other
+    level: L1
+    statement: "No other complaints: no weight loss, rash, bowel or urinary problems."
+    lay: "No, nothing else really. Everything else is fine."
+
+  - id: pmh_hypertension
+    topic: pmh.conditions
+    level: L1
+    weight: 3
+    statement: "Hypertension diagnosed about five years ago."
+    lay: "High blood pressure, they told me about five years ago."
+  - id: pmh_diabetes
+    topic: pmh.diabetes
+    level: L2
+    statement: "No known diabetes."
+    lay: "No, not as far as I know."
+  - id: pmh_cholesterol
+    topic: pmh.cholesterol
+    level: L2
+    weight: 2
+    statement: "Told two years ago that cholesterol was 'a bit high'; not treated."
+    lay: "The doctor said it was a bit high a couple of years ago. Never did anything about it."
+  - id: pmh_surgery
+    topic: pmh.surgery
+    level: L2
+    statement: "No previous operations or hospital admissions."
+    lay: "Never had an operation, never been in hospital."
+  - id: pmh_checkups
+    topic: pmh.checkups
+    level: L2
+    statement: "Last saw a doctor about a year ago for a repeat prescription; never had an ECG or heart test."
+    lay: "About a year ago, just to get my tablets. Never had my heart checked."
+
+  - id: meds_current
+    topic: meds.current
+    level: L1
+    weight: 2
+    statement: "Takes one tablet for blood pressure every morning."
+    lay: "Just the one tablet for my blood pressure, in the morning."
+  - id: meds_name
+    topic: meds.name
+    level: L2
+    requires: [meds_current]
+    statement: "Amlodipine 5 mg once daily (patient recalls it as 'amlo-something')."
+    lay: "Amlo-something... amlodipine? Five milligrams, I think."
+  - id: meds_adherence
+    topic: meds.adherence
+    level: L2
+    weight: 2
+    requires: [meds_current]
+    statement: "Often forgets the tablet, about two or three days a week."
+    lay: "To be honest I forget it a lot. Two, three days a week maybe."
+  - id: meds_otc
+    topic: meds.otc
+    level: L2
+    statement: "No over-the-counter medicines or supplements."
+    lay: "No, nothing else."
+
+  - id: allergy_none
+    topic: allergy.drugs
+    level: L1
+    statement: "No known drug allergies."
+    lay: "No allergies that I know of."
+
+  - id: family_cardiac
+    topic: family.cardiac
+    level: L2
+    weight: 3
+    statement: "Father died of a heart attack at age 54 (premature coronary disease)."
+    lay: "My dad died of a heart attack. He was only 54."
+  - id: family_other
+    topic: family.other
+    level: L2
+    statement: "Mother, 82, has type 2 diabetes; one younger sister, healthy."
+    lay: "My mum's 82, she's got diabetes. My sister's fine."
+
+  - id: smoking_status
+    topic: smoking.status
+    level: L1
+    weight: 2
+    statement: "Current cigarette smoker."
+    lay: "Yes, I smoke."
+  - id: smoking_amount
+    topic: smoking.amount
+    level: L2
+    weight: 3
+    requires: [smoking_status]
+    statement: "About 20 cigarettes per day."
+    lay: "About a pack a day. Twenty."
+  - id: smoking_duration
+    topic: smoking.duration
+    level: L2
+    weight: 2
+    requires: [smoking_status]
+    statement: "Has smoked for about 30 years, since starting work as a lorry driver at 28 (≈30 pack-years)."
+    lay: "Thirty years. Started when I got on the lorries."
+  - id: smoking_quit
+    topic: smoking.quit
+    level: L2
+    requires: [smoking_status]
+    statement: "One quit attempt five years ago with nicotine patches; relapsed after two months."
+    lay: "Tried once with the patches, five years ago. Lasted two months."
+
+  - id: alcohol_status
+    topic: alcohol.status
+    level: L1
+    statement: "Drinks beer, mainly at weekends."
+    lay: "A few beers at the weekend."
+  - id: alcohol_amount
+    topic: alcohol.amount
+    level: L2
+    requires: [alcohol_status]
+    statement: "Four to five half-litre bottles of beer on Saturdays; rarely during the week."
+    lay: "Four, five bottles on a Saturday. Hardly anything during the week."
+
+  - id: lifestyle_exercise
+    topic: lifestyle.exercise
+    level: L2
+    statement: "No regular exercise; occasionally walks the dog."
+    lay: "Exercise? I walk the dog sometimes. Work is my exercise."
+  - id: lifestyle_diet
+    topic: lifestyle.diet
+    level: L2
+    statement: "Irregular meals on the road: bakery snacks and fast food."
+    lay: "Whatever I can get on the road. Bakery, a burger."
+  - id: lifestyle_weight
+    topic: lifestyle.weight
+    level: L2
+    statement: "About 95 kg at 1.78 m (BMI ≈ 30); gained about 10 kg over five years."
+    lay: "About 95 kilos. Put on ten in the last few years."
+
+  - id: social_job
+    topic: social.occupation
+    level: L1
+    weight: 2
+    statement: "Lorry driver (7.5-tonne truck) for a drinks wholesaler for 20 years; loads and unloads crates."
+    lay: "I drive a lorry for a drinks wholesaler. Twenty years now. Lots of crates."
+  - id: social_living
+    topic: social.living
+    level: L1
+    statement: "Lives with his wife Karin; two adult children have moved out."
+    lay: "With my wife, Karin. The kids have moved out."
+  - id: social_licence
+    topic: social.driving
+    level: L2
+    weight: 2
+    requires: [social_job]
+    statement: "Holds a commercial (category C1) licence; his job depends on it."
+    lay: "I need my C1 licence for the job. No licence, no job."
+
+  - id: ice_ideas
+    topic: ice.ideas
+    level: L1
+    weight: 2
+    statement: "Thinks it is a pulled muscle from the steering wheel and lifting crates."
+    lay: "Probably a pulled muscle. Too many hours at the wheel and lifting crates."
+  - id: ice_concern_licence
+    topic: ice.concerns
+    level: L2
+    weight: 2
+    statement: "Worried that a heart problem would cost him his driving licence and his job."
+    lay: "If it's something serious, they'll take my licence. Then what?"
+  - id: ice_concern_heart
+    topic: ice.concerns
+    level: L2
+    weight: 2
+    statement: "Afraid it could be his heart, like his father."
+    lay: "I keep thinking about my dad. What if it's my heart?"
+  - id: ice_expectations
+    topic: ice.expectations
+    level: L2
+    weight: 2
+    statement: "Wants it sorted quickly so he can keep working; hopes for a tablet to make it go away."
+    lay: "Just give me something so I can get back to work."
+
+
+# Case-specific adjustments of the shared persona archetypes (data/personas.yaml).
+persona_overrides:
+  downplayer:
+    level_overrides:
+      pain_character: L1
+      meds_current: L2
+      meds_adherence: L3
+      ice_concern_licence: L3
+      ice_concern_heart: L3
+    lay_overrides:
+      pain_character: "Bit of tightness in the chest. Nothing much."
+      pain_trigger: "Stairs, mostly. And the crates at the depot."
+      pain_radiation: "...Well, sometimes it goes into the left arm. Not always."
+      smoking_status: "Now and then."
+      smoking_amount: "...About a pack. Twenty, give or take."
+      alcohol_status: "The odd beer."
+      meds_current: "Just the one for my blood pressure. Nothing special."
+      meds_adherence: "...If I'm honest, I forget it. Couple of days a week."
+      ice_ideas: "Pulled a muscle, I reckon. Too long at the wheel."
+
+  anxious:
+    level_overrides:
+      family_cardiac: L0
+      ice_concern_heart: L0
+      assoc_breath: L1
+    volunteer_triggers:
+      family_cardiac: [pain, assoc, ice]
+      ice_concern_heart: [pain, assoc]
+    lay_overrides:
+      pain_character: "It's this tightness, like something heavy sitting on my chest. It really scares me."
+      smoking_status: "Yes... I know, I know, I should stop."
+      smoking_amount: "Twenty a day. A whole pack. Is that why my chest...?"
+      meds_adherence: "I forget it sometimes, two or three days a week. Is that bad?"
+      ice_ideas: "I told myself it's a pulled muscle, but honestly I don't know."
+
+  skeptic:
+    level_overrides:
+      meds_adherence: L3
+      ice_concern_licence: L3
+
+  embarrassed:
+    level_overrides:
+      lifestyle_weight: L3
+      meds_adherence: L3
+    lay_overrides:
+      smoking_amount: "Um... about a pack. I know, it's a lot."
+      lifestyle_weight: "About 95 kilos... I've put on a bit, sorry."
+
+  impatient:
+    lay_overrides:
+      visit_wife: "My wife insisted. She saw me stop on the stairs holding my chest last week. So, here I am."

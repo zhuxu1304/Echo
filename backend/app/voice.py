@@ -157,7 +157,7 @@ class OpenAIVoice:
         self, conn: AsyncRealtimeConnection, text: str, persona: Persona, trust: int, rapport: int,
         sex: str, age: int, emotion: Emotion | None,
     ) -> bytes | None:
-        voice = "marin" if sex.lower() == "female" else "cedar"
+        voice = "marin" if sex.lower() == "female" else "ash"
         chunks: list[bytes] = []
         transcripts: list[str] = []
         completed = False

@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import io
+import logging
 import wave
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.engine.ports import LLMError
+from app.engine.types import GenerationResult, Verification
 from app.voice import OpenAIVoice
 
 
@@ -19,7 +23,10 @@ class FakeVoice:
         self.calls.append((audio, filename, content_type))
         return "How are you?"
 
-    async def speak(self, text, persona, trust, rapport, sex, age, emotion=None):
+    def prewarm(self):
+        return "warm-token"
+
+    async def speak(self, text, persona, trust, rapport, sex, age, emotion=None, warmup_id=None):
         self.calls.append((text, persona.id, trust, rapport, sex, age))
         self.emotions = [*getattr(self, "emotions", []), emotion]
         return b"wav"
@@ -54,6 +61,82 @@ def test_speech_uses_saved_reply_and_original_turn_state(client):
 def test_voice_requires_openai_key(client):
     assert client.get("/api/voice/status").json() == {"available": False}
     assert client.post("/api/voice/transcriptions", content=b"audio", headers={"content-type": "audio/webm"}).status_code == 503
+
+
+def test_voice_synthesizes_during_verification_and_discards_rejected_audio(client, monkeypatch):
+    container = client.app.state.container
+    first_started, second_started = asyncio.Event(), asyncio.Event()
+    rejected_cancelled = asyncio.Event()
+    calls = []
+
+    class PreviewVoice(FakeVoice):
+        async def close(self):
+            pass
+
+        async def speak(self, text, persona, trust, rapport, sex, age, emotion=None, warmup_id=None):
+            calls.append((text, warmup_id))
+            if text == "I stopped smoking last year.":
+                first_started.set()
+                try:
+                    await asyncio.Future()
+                finally:
+                    rejected_cancelled.set()
+            second_started.set()
+            return b"accepted-audio"
+
+    async def generate(ctx, feedback):
+        text = "Yes, I smoke." if feedback else "I stopped smoking last year."
+        return GenerationResult(reply=text, used_fact_ids=("smoking_status",))
+
+    async def verify(ctx, text, claimed):
+        if text == "I stopped smoking last year.":
+            await asyncio.wait_for(first_started.wait(), timeout=1)
+            return Verification(contradictions=("Patient currently smokes",))
+        await asyncio.wait_for(second_started.wait(), timeout=1)
+        await asyncio.wait_for(rejected_cancelled.wait(), timeout=1)
+        return Verification()
+
+    container.voice = PreviewVoice()
+    monkeypatch.setattr(container.components.generator, "generate", generate)
+    monkeypatch.setattr(container.components.verifier, "verify", verify)
+
+    with TestClient(client.app) as running:
+        session = running.post("/api/sessions", json={"case_id": "stable_angina_01", "persona_id": "downplayer"}).json()
+        branch_id = session["branches"][0]["id"]
+        warmup_id = running.post("/api/voice/prewarm").json()["warmup_id"]
+        response = running.post(f"/api/branches/{branch_id}/messages", json={
+            "text": "Do you smoke?", "await_playback": True, "warmup_id": warmup_id,
+        })
+        assert response.status_code == 201
+        exchange = response.json()
+        assert exchange["patient_text"] == "Yes, I smoke."
+        assert exchange["playback"] == "partial"
+        audio = running.post(f"/api/voice/exchanges/{exchange['id']}/speech")
+        assert audio.content == b"accepted-audio"
+    assert calls == [("I stopped smoking last year.", warmup_id), ("Yes, I smoke.", warmup_id)]
+
+
+def test_voice_latency_logs_timings_without_completing_playback(client, caplog):
+    session = client.post("/api/sessions", json={}).json()
+    branch_id = session["branches"][0]["id"]
+    question = "Can you tell me what brought you in today?"
+    exchange = client.post(
+        f"/api/branches/{branch_id}/messages", json={"text": question, "await_playback": True},
+    ).json()
+    path = f"/api/voice/exchanges/{exchange['id']}/latency"
+    timings = {
+        "total_ms": 4200, "recording_finalize_ms": 30, "transcription_ms": 600,
+        "reply_ms": 2700, "speech_request_ms": 850, "playback_start_ms": 20,
+    }
+    with caplog.at_level(logging.INFO, logger="uvicorn.error.moodpatient.voice"):
+        assert client.post(path, json=timings).status_code == 204
+        assert client.post(path, json={**timings, "total_ms": -1}).status_code == 422
+    entries = [record.getMessage() for record in caplog.records if "voice_latency" in record.getMessage()]
+    assert len(entries) == 1
+    assert f"exchange_id={exchange['id']} total_ms=4200" in entries[0]
+    assert "speech_request_ms=850" in entries[0]
+    assert question not in entries[0]
+    assert client.get(f"/api/branches/{branch_id}").json()["exchanges"][-1]["playback"] == "partial"
 
 
 def test_unplayed_voice_response_does_not_disclose_and_blocks_followup(client):
@@ -135,3 +218,29 @@ async def test_speech_accepts_matching_words_and_returns_wav(downplayer):
     audio = await voice.speak("Hello doctor.", downplayer, 70, 70, "female", 29)
     assert audio.startswith(b"RIFF")
     assert conn.sent[0]["session"]["audio"]["output"]["voice"] == "marin"
+
+
+@pytest.mark.asyncio
+async def test_prewarm_is_single_use_and_retries_mismatched_audio(downplayer):
+    warm = FakeConnection("An unrelated transcript")
+    retry = FakeConnection("Hello doctor")
+    cold = FakeConnection("Hello doctor")
+    connections = iter((warm, retry, cold))
+    voice = OpenAIVoice(
+        SimpleNamespace(realtime=SimpleNamespace(connect=lambda **kwargs: next(connections))),
+        "stt", "tts",
+    )
+    token = voice.prewarm()
+    assert token is not None
+    pending = voice._warm[token]
+    assert await pending.ready is warm
+    assert warm.sent == []
+
+    audio = await voice.speak("Hello doctor", downplayer, 50, 50, "male", 58, warmup_id=token)
+    assert audio.startswith(b"RIFF")
+    assert warm.sent == retry.sent
+    assert cold.sent == []
+    assert await voice.speak("Hello doctor", downplayer, 50, 50, "male", 58, warmup_id=token)
+    assert cold.sent == retry.sent
+    assert pending.task is not None
+    await pending.task

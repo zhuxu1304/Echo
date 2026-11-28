@@ -28,7 +28,7 @@ interface Props {
   finished: boolean;
   /** Covers the room regardless of state (e.g. the feedback summary after finishing). */
   overlay?: ReactNode;
-  onSend: (text: string) => Promise<ExchangeView | null>;
+  onSend: (text: string, warmupId?: string | null) => Promise<ExchangeView | null>;
   onComplete: (id: string) => Promise<boolean>;
   onActiveChange: (active: boolean) => void;
 }
@@ -68,6 +68,7 @@ export default function VoiceConversation({ patientName, caseId, immersive, repl
   const active = useRef(false);
   const mounted = useRef(false);
   const recordingStarted = useRef(0);
+  const recordingStopped = useRef<number | null>(null);
   const turnId = useRef(0);
   const callbacks = useRef({ onSend, onComplete, onActiveChange });
   callbacks.current = { onSend, onComplete, onActiveChange };
@@ -102,9 +103,14 @@ export default function VoiceConversation({ patientName, caseId, immersive, repl
     setPhaseSafe("idle");
   };
 
-  const playResponse = async (exchange: ExchangeView, run: number) => {
+  const playResponse = async (
+    exchange: ExchangeView, run: number, warmupId?: string | null,
+    timing?: { stoppedAt: number; transcribeAt: number; replyAt: number },
+  ) => {
     setPhaseSafe("preparing");
-    const blob = await api.speech(exchange.id);
+    const speechAt = performance.now();
+    const blob = await api.speech(exchange.id, warmupId);
+    const audioReadyAt = performance.now();
     if (!active.current || run !== turnId.current) return;
     const url = URL.createObjectURL(blob);
     const player = new Audio(url);
@@ -115,6 +121,17 @@ export default function VoiceConversation({ patientName, caseId, immersive, repl
       await new Promise<void>((resolve, reject) => {
         player.onplaying = () => {
           if (!active.current || run !== turnId.current) return;
+          if (timing) {
+            const playingAt = performance.now();
+            void api.logVoiceLatency(exchange.id, {
+              total_ms: Math.round(playingAt - timing.stoppedAt),
+              recording_finalize_ms: Math.round(timing.transcribeAt - timing.stoppedAt),
+              transcription_ms: Math.round(timing.replyAt - timing.transcribeAt),
+              reply_ms: Math.round(speechAt - timing.replyAt),
+              speech_request_ms: Math.round(audioReadyAt - speechAt),
+              playback_start_ms: Math.round(playingAt - audioReadyAt),
+            }).catch(() => {});
+          }
           setSpokenReply({ exchange, audio: player });
           setPhaseSafe("speaking");
           player.onplaying = null;
@@ -193,7 +210,10 @@ export default function VoiceConversation({ patientName, caseId, immersive, repl
       recorder.current = recording;
       const chunks: BlobPart[] = [];
       const run = ++turnId.current;
+      let warmupId: string | null = null;
+      void api.prewarmVoice().then((result) => { warmupId = result.warmup_id; }).catch(() => {});
       recordingStarted.current = Date.now();
+      recordingStopped.current = null;
       recording.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       recording.onstop = () => {
         if (timer.current) clearTimeout(timer.current);
@@ -204,25 +224,32 @@ export default function VoiceConversation({ patientName, caseId, immersive, repl
         }
         void (async () => {
           setPhaseSafe("transcribing");
+          const transcribeAt = performance.now();
+          const stoppedAt = recordingStopped.current ?? transcribeAt;
           const result = await api.transcribe(new Blob(chunks, { type: recording.mimeType || "audio/webm" }));
+          const replyAt = performance.now();
           if (!active.current || run !== turnId.current) return;
           const text = result.text.trim();
           if (!text || text.length > 1000) throw new Error("The transcript is empty or too long. Please try a shorter question.");
           setPhaseSafe("thinking");
-          const exchange = await callbacks.current.onSend(text);
+          const exchange = await callbacks.current.onSend(text, warmupId);
           if (!exchange) throw new Error("The question could not be sent. Please try again.");
           if (!active.current || run !== turnId.current) return;
-          await playResponse(exchange, run).catch(() => handlePlaybackFailure(exchange.id, run));
+          await playResponse(exchange, run, warmupId, { stoppedAt, transcribeAt, replyAt })
+            .catch(() => handlePlaybackFailure(exchange.id, run));
         })().catch((err) => handleFailure(err, run));
       };
       recording.start();
       setPhaseSafe("recording");
-      timer.current = setTimeout(() => { if (recording.state === "recording") recording.stop(); }, 60000);
+      timer.current = setTimeout(endRecording, 60000);
     } catch (err) { setError(errorText(err)); setPhaseSafe("ready"); }
   };
 
   const endRecording = () => {
-    if (recorder.current?.state === "recording") recorder.current.stop();
+    if (recorder.current?.state === "recording") {
+      recordingStopped.current = performance.now();
+      recorder.current.stop();
+    }
   };
   const pointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;

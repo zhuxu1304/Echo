@@ -10,7 +10,7 @@ export interface SessionController {
   error: string | null;
   selectBranch: (branchId: string) => void;
   send: (text: string) => Promise<boolean>;
-  sendVoice: (text: string) => Promise<ExchangeView | null>;
+  sendVoice: (text: string, warmupId?: string | null) => Promise<ExchangeView | null>;
   completePlayback: (exchangeId: string) => Promise<boolean>;
   fork: (exchangeId: string) => Promise<void>;
   finish: (diagnosis: string | null) => Promise<boolean>;
@@ -47,11 +47,11 @@ export function useSession(initial: SessionView, initialBranchId?: string): Sess
   }, [initial.id]);
 
   const sendExchange = useCallback(
-    async (text: string, awaitPlayback: boolean): Promise<ExchangeView | null> => {
+    async (text: string, awaitPlayback: boolean, warmupId?: string | null): Promise<ExchangeView | null> => {
       setPendingText(text);
       setError(null);
       try {
-        const exchange = await api.sendMessage(activeBranchId, text, awaitPlayback);
+        const exchange = await api.sendMessage(activeBranchId, text, awaitPlayback, warmupId);
         setBranch((prev) =>
           prev && prev.id === activeBranchId
             ? { ...prev, head_exchange_id: exchange.id, exchanges: [...prev.exchanges, exchange] }
@@ -71,7 +71,7 @@ export function useSession(initial: SessionView, initialBranchId?: string): Sess
   );
 
   const send = useCallback(async (text: string) => Boolean(await sendExchange(text, false)), [sendExchange]);
-  const sendVoice = useCallback((text: string) => sendExchange(text, true), [sendExchange]);
+  const sendVoice = useCallback((text: string, warmupId?: string | null) => sendExchange(text, true, warmupId), [sendExchange]);
 
   const completePlayback = useCallback(async (exchangeId: string): Promise<boolean> => {
     try {

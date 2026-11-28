@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from app.case.models import Case, Persona
@@ -13,9 +13,10 @@ from app.engine.ports import Classifier, GenerationContext, Generator, Verifier
 from app.engine.question_form import is_confirmation_only
 from app.engine.relationship import turn_signals, update_relationship
 from app.engine.state import DEFAULT_INITIAL, build_state, recent_history
-from app.engine.types import Attempt, CallUsage, ExchangeRecord, TurnOutcome, Verification
+from app.engine.types import Attempt, CallUsage, ExchangeRecord, RelationshipUpdate, TurnOutcome, Verification
 
 FALLBACK_REPLY = "Sorry, doctor, I lost my train of thought. What was the question?"
+CandidatePreview = Callable[[GenerationContext, RelationshipUpdate, str], Callable[[], None]]
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ async def run_turn(
     components: PipelineComponents,
     config: PipelineConfig = PipelineConfig(),
     initial: tuple[int, int] = DEFAULT_INITIAL,
+    preview_candidate: CandidatePreview | None = None,
 ) -> TurnOutcome:
     """`initial` is the session's starting (trust, rapport)."""
     timings: dict[str, int] = {}
@@ -95,7 +97,7 @@ async def run_turn(
         rapport=relationship.rapport_after,
         signals=relationship.signals,
     )
-    attempts = await _generate_with_checks(ctx, components, config, timings, usage)
+    attempts = await _generate_with_checks(ctx, components, config, timings, usage, relationship, preview_candidate)
     accepted = next((a for a in attempts if a.accepted), None)
     timings["total"] = _ms(started)
 
@@ -118,6 +120,8 @@ async def _generate_with_checks(
     config: PipelineConfig,
     timings: dict[str, int],
     usage: list[CallUsage],
+    relationship: RelationshipUpdate,
+    preview_candidate: CandidatePreview | None,
 ) -> tuple[Attempt, ...]:
     attempts: list[Attempt] = []
     feedback: str | None = None
@@ -135,12 +139,18 @@ async def _generate_with_checks(
             if ctx.case.has_fact(i) and i not in ctx.permitted_ids
         )
         t = time.perf_counter()
-        verification = await components.verifier.verify(ctx, result.reply, result.used_fact_ids)
+        discard_preview = preview_candidate(ctx, relationship, result.reply) if preview_candidate and not illegal else None
+        accepted = False
+        try:
+            verification = await components.verifier.verify(ctx, result.reply, result.used_fact_ids)
+            accepted = not illegal and verification.ok
+        finally:
+            if not accepted and discard_preview is not None:
+                discard_preview()
         if verification.usage:
             usage.append(verification.usage)
         timings[f"verify_{n}"] = _ms(t)
 
-        accepted = not illegal and verification.ok
         attempts.append(
             Attempt(
                 reply=result.reply,

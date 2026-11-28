@@ -25,6 +25,15 @@ export class ApiError extends Error {
   }
 }
 
+export interface VoiceLatency {
+  total_ms: number;
+  recording_finalize_ms: number;
+  transcription_ms: number;
+  reply_ms: number;
+  speech_request_ms: number;
+  playback_start_ms: number;
+}
+
 function detailMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object" && "detail" in body) {
     const detail = (body as { detail: unknown }).detail;
@@ -60,15 +69,21 @@ const post = <T>(path: string, payload: unknown) =>
 export const api = {
   health: () => request<{ status: string; llm_mode: string }>("/api/health"),
   voiceStatus: () => request<{ available: boolean }>("/api/voice/status"),
+  prewarmVoice: () => post<{ warmup_id: string | null }>("/api/voice/prewarm", {}),
   transcribe: (audio: Blob) => binaryRequest<{ text: string }>("/api/voice/transcriptions", audio),
-  speech: (exchangeId: string) => speechRequest(`/api/voice/exchanges/${exchangeId}/speech`),
+  speech: (exchangeId: string, warmupId?: string | null) =>
+    speechRequest(`/api/voice/exchanges/${exchangeId}/speech`, warmupId),
+  logVoiceLatency: (exchangeId: string, latency: VoiceLatency) =>
+    post<null>(`/api/voice/exchanges/${exchangeId}/latency`, latency),
   listCases: () => request<CaseView[]>("/api/cases"),
   createSession: (overrides: SessionOverrides = {}) => post<SessionView>("/api/sessions", overrides),
   listSessions: (limit = 20) => request<SessionSummary[]>(`/api/sessions?limit=${limit}`),
   getSession: (sessionId: string) => request<SessionView>(`/api/sessions/${sessionId}`),
   getBranch: (branchId: string) => request<BranchDetail>(`/api/branches/${branchId}`),
-  sendMessage: (branchId: string, text: string, awaitPlayback = false) =>
-    post<ExchangeView>(`/api/branches/${branchId}/messages`, { text, await_playback: awaitPlayback }),
+  sendMessage: (branchId: string, text: string, awaitPlayback = false, warmupId?: string | null) =>
+    post<ExchangeView>(`/api/branches/${branchId}/messages`, {
+      text, await_playback: awaitPlayback, warmup_id: warmupId,
+    }),
   completePlayback: (exchangeId: string) =>
     post<ExchangeView>(`/api/voice/exchanges/${exchangeId}/complete`, {}),
   finishBranch: (branchId: string, diagnosis: string | null) =>
@@ -104,9 +119,13 @@ async function binaryRequest<T>(path: string, body: Blob): Promise<T> {
   return result as T;
 }
 
-async function speechRequest(path: string): Promise<Blob> {
+async function speechRequest(path: string, warmupId?: string | null): Promise<Blob> {
   let response: Response;
-  try { response = await fetch(path, { method: "POST" }); }
+  try {
+    response = await fetch(path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ warmup_id: warmupId }),
+    });
+  }
   catch { throw new ApiError(0, "Cannot reach the backend."); }
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);

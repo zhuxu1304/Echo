@@ -12,7 +12,9 @@ from app.analysis.compare import Comparison, compare_branches
 from app.analysis.debrief import Debrief, build_debrief
 from app.analysis.diagnosis import needs_semantic
 from app.analysis.semantic_diagnosis import DiagnosisJudge, SemanticJudgement
-from app.engine.ports import LLMError
+from app.engine.emotion import patient_emotion
+from app.engine.ports import GenerationContext, LLMError
+from app.engine.types import RelationshipUpdate
 from app.llm.diagnosis_judge import OverlapDiagnosisJudge
 from app.analysis.history import StructuredHistory, structured_history
 from app.analysis.score_tree import ScoreTree, build_score_tree
@@ -26,6 +28,7 @@ from app.voice import OpenAIVoice
 
 
 logger = logging.getLogger("moodpatient")
+voice_logger = logging.getLogger("uvicorn.error.moodpatient.voice")
 
 
 @dataclass
@@ -39,6 +42,32 @@ class AppContainer:
     voice: OpenAIVoice | None = None
     judge: DiagnosisJudge = field(default_factory=OverlapDiagnosisJudge)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
+    _prepared_speech: dict[str, tuple[asyncio.Task[bytes | None], asyncio.TimerHandle]] = field(default_factory=dict)
+
+    def take_prepared_speech(self, exchange_id: str) -> asyncio.Task[bytes | None] | None:
+        item = self._prepared_speech.pop(exchange_id, None)
+        if item is None:
+            return None
+        task, expiry = item
+        expiry.cancel()
+        return task
+
+    def _discard_prepared_speech(self, exchange_id: str) -> None:
+        task = self.take_prepared_speech(exchange_id)
+        if task is not None:
+            task.cancel()
+
+    def store_prepared_speech(self, exchange_id: str, task: asyncio.Task[bytes | None]) -> None:
+        if len(self._prepared_speech) >= 16:
+            self._discard_prepared_speech(next(iter(self._prepared_speech)))
+        expiry = asyncio.get_running_loop().call_later(90, self._discard_prepared_speech, exchange_id)
+        self._prepared_speech[exchange_id] = task, expiry
+
+    async def close_prepared_speech(self) -> None:
+        tasks = [task for task, _ in self._prepared_speech.values()]
+        for exchange_id in tuple(self._prepared_speech):
+            self._discard_prepared_speech(exchange_id)
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     def lock_for(self, branch_id: str) -> asyncio.Lock:
         return self._locks.setdefault(branch_id, asyncio.Lock())
@@ -136,11 +165,47 @@ async def post_message(
             raise HTTPException(status.HTTP_409_CONFLICT, "The patient has left. Retry from an earlier turn.")
         if path and path[-1].playback != "full":
             raise HTTPException(status.HTTP_409_CONFLICT, "Finish listening to or reveal the previous answer first")
-        outcome = await run_turn(
-            case, persona, path, body.text, c.components, c.config, initial=session.initial
-        )
-        record = c.repo.append_exchange(branch, body.text, outcome, depth=len(path),
-                                        playback="partial" if body.await_playback else "full")
+        prepared: asyncio.Task[bytes | None] | None = None
+        voice = c.voice if body.await_playback else None
+
+        def preview_candidate(ctx: GenerationContext, relationship: RelationshipUpdate, text: str):
+            nonlocal prepared
+            assert voice is not None
+            emotion = patient_emotion(persona.id, ctx.trust, ctx.rapport, relationship)
+
+            async def synthesize() -> bytes | None:
+                try:
+                    return await voice.speak(
+                        text, persona, ctx.trust, ctx.rapport, case.patient.sex, case.patient.age,
+                        emotion=emotion, warmup_id=body.warmup_id,
+                    )
+                except Exception:
+                    voice_logger.info("voice_parallel synthesis unavailable; using normal speech request")
+                    return None
+
+            task = asyncio.create_task(synthesize())
+            prepared = task
+
+            def discard() -> None:
+                nonlocal prepared
+                task.cancel()
+                prepared = None
+
+            return discard
+
+        try:
+            outcome = await run_turn(
+                case, persona, path, body.text, c.components, c.config, initial=session.initial,
+                preview_candidate=preview_candidate if voice is not None else None,
+            )
+            record = c.repo.append_exchange(branch, body.text, outcome, depth=len(path),
+                                            playback="partial" if body.await_playback else "full")
+        except BaseException:
+            if prepared is not None:
+                prepared.cancel()
+            raise
+        if prepared is not None:
+            c.store_prepared_speech(record.id, prepared)
     return schemas.exchange_view(case, session.persona_id, record, len(path) + 1)
 
 

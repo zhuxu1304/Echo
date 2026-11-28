@@ -6,6 +6,7 @@ Run: uv run uvicorn app.main:create_app --factory --reload
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -75,7 +76,16 @@ def create_app(
             settings.voice_output_model,
         ) if settings.voice_api_key else None,
     )
-    app = FastAPI(title="MoodPatient API", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            yield
+        finally:
+            await container.close_prepared_speech()
+            if container.voice is not None:
+                await container.voice.close()
+
+    app = FastAPI(title="MoodPatient API", version="0.1.0", lifespan=lifespan)
     app.state.container = container
     app.add_middleware(
         CORSMiddleware,

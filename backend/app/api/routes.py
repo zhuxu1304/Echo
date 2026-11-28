@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.analysis.compare import Comparison, compare_branches
 from app.analysis.history import StructuredHistory, structured_history
+from app.analysis.score_tree import ScoreTree, build_score_tree
 from app.analysis.scoring import ScoreCard, score_branch
 from app.api import schemas
 from app.case.models import Case
@@ -155,6 +156,17 @@ def compare(
         (branch_a.id, branch_a.name, c.repo.get_path(branch_a.head_exchange_id)),
         (branch_b.id, branch_b.name, c.repo.get_path(branch_b.head_exchange_id)),
     )
+
+
+@router.get("/sessions/{session_id}/score-tree", response_model=ScoreTree)
+def score_tree(session_id: str, c: AppContainer = Depends(get_container)) -> ScoreTree:
+    """Per-turn score history of every branch; the original branch is the official attempt."""
+    session = c.repo.get_session(session_id)
+    branches = [
+        (b.id, b.name, b.forked_from_exchange_id, c.repo.get_path(b.head_exchange_id))
+        for b in c.repo.list_branches(session_id)
+    ]
+    return build_score_tree(c.case(session.case_id), session.initial, branches)
 
 
 @router.get("/branches/{branch_id}/score", response_model=ScoreCard)

@@ -294,3 +294,32 @@ export interface UsageSummary {
   cost_complete: boolean;
   by_model: ModelUsage[];
 }
+
+export interface TurnScore {
+  exchange_id: string;
+  turn: number;
+  student_text: string;
+  total: number;
+  history_points: number;
+  communication_points: number;
+  delta: number;
+  trust: number;
+  rapport: number;
+  signals: string[];
+  gained: string[];
+}
+
+export interface BranchTimeline {
+  branch_id: string;
+  name: string;
+  is_original: boolean;
+  fork_turn: number;
+  points: TurnScore[];
+  final_total: number;
+}
+
+export interface ScoreTree {
+  original_branch_id: string;
+  initial_total: number;
+  branches: BranchTimeline[];
+}

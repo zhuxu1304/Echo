@@ -60,8 +60,11 @@ Map the utterance to topics from the catalogue. Rules:
   summary (summarises or checks understanding of what the patient said),
   explanation (explains why they ask or what happens next),
   jargon (medical terms a layperson would not understand, e.g. "dyspnoea", "angina", "photophobia", "polyuria"),
-  judgemental (blames, moralises or criticises the patient), leading (presumes the answer, e.g. tag questions or "I assume..." / "You don't drink much, do you?"; an ordinary closed question like "Have you had any thrush?" is NOT leading),
-  stacked (three or more separate questions at once), dismissive (brushes off or belittles the patient's concern).
+  judgemental (blames, moralises or criticises the patient),
+  dismissive (brushes off or belittles the patient's concern),
+  inappropriate (sexual remarks, insults, profanity aimed at the patient, harassment, threats, demeaning language, or intrusive sexual/anatomical questions with no clinical purpose, e.g. asking a male patient whether he has a vagina),
+  irrelevant (off-topic or absurd remarks unrelated to the consultation, e.g. asking the patient for money; normal greetings and polite small talk are NOT irrelevant; a clinical question that is merely missing from the catalogue is NOT irrelevant).
+- jargon_terms: the exact technical medical terms from the utterance that a layperson would not understand (empty if none). Everyday words such as doctor, GP, pain, symptoms, medication, tablets, blood pressure, smoke, and common lay names like thrush, migraine, cholesterol, infection, heartburn are NOT jargon.
 - note: one short sentence explaining your choice."""
 
 
@@ -115,12 +118,39 @@ HARD RULES:
 2. When you reveal a fact, stay close to "how you say it" — that is your own way of putting it.
 3. If the student asked specifically about a fact's topic, answer it. Facts marked as volunteered or open question are optional: use them only if natural for your personality and mood (not when you feel cool and curt), and do not dump everything at once.
 4. Your facts are your complete medical history. If asked whether you have or had an illness, symptom, medicine, test or habit that does not appear in any list below, you may say no ("No, never", "Not that I know of"). Never invent anything positive: no new symptoms, illnesses, medicines, tests, numbers or events.
-5. "TOPICS YOU KEEP VAGUE FOR NOW" were only asked about broadly: if the question touches them, answer with something like "{ctx.persona.vague_reply}" — do NOT say what it is, how many, how much or how often, and never deny it.
+5. "TOPICS YOU KEEP VAGUE FOR NOW" were only asked about broadly: if the question touches them, answer with something like "{ctx.persona.vague_reply}" — do NOT say what it is, how many, how much or how often, do not imply any quantity (no "a few", "a couple", "several", "one or two"), and never deny it.
 6. "TOPICS YOU AVOID RIGHT NOW": deflect in character. Never deny them.
 7. Small everyday colour is fine (feelings, jokes, what your wife thinks, remarks about the weather or traffic) as long as it adds no clinical information and contradicts nothing.
 8. Everyday spoken English, no medical jargon, no lists, no stage directions, no emojis. Do not repeat what you already said unless asked again. If the question is ambiguous, ask what they mean.
 
 OUTPUT: JSON with "reply" (what you say) and "used_fact_ids" (ids of the facts whose content your reply actually conveys, including vague versions — e.g. "now and then" conveys that you smoke, but not how much)."""
+
+
+_CONDUCT_NOTES: dict[str, str] = {
+    "inappropriate": (
+        "STUDENT BEHAVIOUR: the student's last remark was inappropriate or offensive. React as a real "
+        "patient would: taken aback or offended, set a clear boundary in one or two sentences in your own "
+        "style. Do not joke along, do not answer the offensive part and do not reveal anything new."
+    ),
+    "irrelevant": (
+        "STUDENT BEHAVIOUR: the remark has nothing to do with your visit. Respond briefly and puzzled "
+        "(you may ask why they are asking), and steer back to why you came."
+    ),
+}
+
+
+_RECAP_NOTE = (
+    "STUDENT IS SUMMARISING: confirm only what you have already told them (FACTS ALREADY SAID) and "
+    "correct anything that contradicts it. If the summary mentions something you have NOT told them, do "
+    "not confirm it: say you are not sure you mentioned that, or leave it out."
+)
+
+
+def _conduct_note(signals: tuple[str, ...], allowed_new: tuple[object, ...] = ()) -> str:
+    notes = [_CONDUCT_NOTES[s] for s in ("inappropriate", "irrelevant") if s in signals]
+    if "summary" in signals and not allowed_new:
+        notes.append(_RECAP_NOTE)
+    return ("\n" + notes[0] + "\n") if notes else ""
 
 
 def generator_user(ctx: GenerationContext, feedback: str | None) -> str:
@@ -147,6 +177,7 @@ def generator_user(ctx: GenerationContext, feedback: str | None) -> str:
         + _topic_labels(ctx.case, ctx.withheld)
         + "\n"
         + clarify
+        + _conduct_note(ctx.signals, ctx.allowed_new)
         + retry
         + f"\nSTUDENT SAYS:\n{ctx.utterance}"
     )
@@ -164,7 +195,7 @@ The case file is the patient's COMPLETE history. Each fact has a status:
 Return:
 - claim_checks: one entry for EACH id in CLAIMED FACTS. Read the reply as the answer to the student's question. "reason": one short sentence; "conveyed": true if the reply's core point matches the fact — different words, vagueness or a missing minor detail still count as conveyed. Example: student "Do you smoke?", reply "Now and then." -> smoking_status conveyed=true (he says he smokes), smoking_amount conveyed=false (no amount given). Student "Any allergies?", reply "None that I know of." -> no known allergies conveyed=true.
 - leaked_fact_ids: NOT_ALLOWED facts whose specific content the reply conveys.
-- contradictions: short descriptions of statements that conflict with a case fact or the patient's earlier replies — including explicitly denying something the case says is true, or giving a different concrete value. Check every time, age, duration, frequency and number in the reply against ALL case facts, including NOT_ALLOWED ones (e.g. "smoked since I was a lad" conflicts with starting at 28).
+- contradictions: short descriptions of statements that conflict with a case fact or the patient's earlier replies — including explicitly denying something the case says is true, or giving a different concrete value — implying a different quantity also counts ("a few tablets" when the case has one tablet), even for facts that are NOT_ALLOWED. Check every time, age, duration, frequency and number in the reply against ALL case facts, including NOT_ALLOWED ones (e.g. "smoked since I was a lad" conflicts with starting at 28).
 - fabrications: short descriptions of NEW positive clinical claims supported by no case fact (symptoms, timings, numbers, medicines, diagnoses, tests, family medical history, amounts of smoking or drinking).
 NOT problems:
 - Denying something that is absent from the case file ("never had a stroke") — it is consistent with the complete history.

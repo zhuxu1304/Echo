@@ -32,6 +32,7 @@ COMMUNICATION_POINTS: dict[str, tuple[int, int | None]] = {
     "leading": (-2, None),
     "stacked": (-1, None),
     "dismissive": (-5, None),
+    "inappropriate": (-10, None),
     "repeat": (-1, None),
 }
 
@@ -46,6 +47,7 @@ SIGNAL_LABELS: dict[str, str] = {
     "leading": "Asked a leading question",
     "stacked": "Stacked several questions at once",
     "dismissive": "Dismissed the patient's concern",
+    "inappropriate": "Inappropriate or offensive remark",
     "repeat": "Asked again about something already answered",
 }
 

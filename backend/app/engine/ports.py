@@ -27,6 +27,7 @@ class GenerationContext:
     deferred: tuple[Fact, ...] = ()
     trust: int = 50
     rapport: int = 50
+    signals: tuple[str, ...] = ()  # communication signals of this turn
 
     @property
     def permitted_ids(self) -> frozenset[str]:

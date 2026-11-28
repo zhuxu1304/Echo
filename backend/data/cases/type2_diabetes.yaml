@@ -10,6 +10,7 @@ summary: >
   strong family history, inactivity. No features of acute decompensation.
 working_diagnosis: "Suspected new-onset type 2 diabetes mellitus (to be confirmed by blood tests)"
 
+presenting_group: symptoms  # open follow-ups target the chief complaint
 evidence:
   - >
     Classic symptoms of hyperglycaemia are polyuria, polydipsia and weight

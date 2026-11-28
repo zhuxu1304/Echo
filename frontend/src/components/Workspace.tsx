@@ -9,6 +9,7 @@ import GodViewPanel from "./GodViewPanel";
 import HistoryPanel from "./HistoryPanel";
 import Meter from "./Meter";
 import ScorePanel from "./ScorePanel";
+import ScoreTreePanel from "./ScoreTreePanel";
 
 type Tab = "god" | "debug" | "score" | "history" | "compare";
 
@@ -37,6 +38,7 @@ export default function Workspace({ initial, devMode }: Props) {
   const [tab, setTab] = useState<Tab>(tabs[0]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set());
+  const [pendingJump, setPendingJump] = useState<{ branchId: string; exchangeId: string } | null>(null);
 
   const branch = ctrl.branch && ctrl.branch.id === ctrl.activeBranchId ? ctrl.branch : null;
   const isFinished = finished.has(ctrl.activeBranchId);
@@ -46,9 +48,24 @@ export default function Workspace({ initial, devMode }: Props) {
     if (!tabs.includes(tab)) setTab(tabs[0]);
   }, [devMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Follow the newest answer, unless a jump from the score tree asked for a specific turn.
   useEffect(() => {
+    if (branch && pendingJump && pendingJump.branchId === branch.id) {
+      setSelectedId(pendingJump.exchangeId);
+      setPendingJump(null);
+      return;
+    }
     setSelectedId(branch?.head_exchange_id ?? null);
-  }, [branch?.id, branch?.head_exchange_id]);
+  }, [branch?.id, branch?.head_exchange_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const jumpTo = (branchId: string, exchangeId: string) => {
+    if (branchId === ctrl.activeBranchId) {
+      setSelectedId(exchangeId);
+      return;
+    }
+    setPendingJump({ branchId, exchangeId });
+    ctrl.selectBranch(branchId);
+  };
 
   const finish = () => {
     setFinished((prev) => new Set([...prev, ctrl.activeBranchId]));
@@ -56,6 +73,8 @@ export default function Workspace({ initial, devMode }: Props) {
   };
 
   const selected = branch?.exchanges.find((e) => e.id === selectedId) ?? null;
+  const showScores = (branchId: string) => devMode || finished.has(branchId);
+  const treeKey = ctrl.session.branches.map((b) => `${b.id}:${b.head_exchange_id}`).join("|");
   const [trust, rapport] = currentMood(ctrl.session, branch);
   const s = ctrl.session;
 
@@ -113,18 +132,38 @@ export default function Workspace({ initial, devMode }: Props) {
             <LockedResults hasTurns={(branch?.exchanges.length ?? 0) > 0} onFinish={finish} />
           )}
           {tab === "score" && canSeeResults && branch && (
-            <ScorePanel branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
+            <>
+              <ScorePanel branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
+              <ScoreTreePanel
+                sessionId={s.id}
+                refreshKey={treeKey}
+                activeBranchId={ctrl.activeBranchId}
+                showScores={showScores}
+                onJump={jumpTo}
+              />
+            </>
           )}
           {tab === "history" && canSeeResults && branch && (
             <HistoryPanel branchId={branch.id} headId={branch.head_exchange_id} onJump={setSelectedId} />
           )}
           {tab === "compare" && (
-            <ComparePanel
-              sessionId={s.id}
-              branches={s.branches}
-              activeBranchId={ctrl.activeBranchId}
-              showScores={(id) => devMode || finished.has(id)}
-            />
+            <>
+              {s.branches.length > 1 && (
+                <ScoreTreePanel
+                  sessionId={s.id}
+                  refreshKey={treeKey}
+                  activeBranchId={ctrl.activeBranchId}
+                  showScores={showScores}
+                  onJump={jumpTo}
+                />
+              )}
+              <ComparePanel
+                sessionId={s.id}
+                branches={s.branches}
+                activeBranchId={ctrl.activeBranchId}
+                showScores={showScores}
+              />
+            </>
           )}
         </div>
       </aside>

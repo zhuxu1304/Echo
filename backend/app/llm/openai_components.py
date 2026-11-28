@@ -10,7 +10,8 @@ from app.llm import prompts
 from app.llm.openai_json import JsonLLM, object_schema, string_array
 
 
-_CLASSIFIER_SIGNALS = [s for s in SIGNALS if s not in ("repeat", "open_question")]  # decided by the program
+# open_question, leading, stacked and repeat are decided by the program (app/engine/relationship.py)
+_CLASSIFIER_SIGNALS = [s for s in SIGNALS if s not in ("repeat", "open_question", "leading", "stacked")]
 
 
 def _str_tuple(value: object, field: str) -> tuple[str, ...]:
@@ -37,6 +38,7 @@ class OpenAIClassifier:
                 "needs_clarification": {"type": "boolean"},
                 "note": {"type": "string"},
                 "signals": string_array(_CLASSIFIER_SIGNALS),
+                "jargon_terms": string_array(),
             }
         )
         data, usage = await self._llm.complete(
@@ -59,6 +61,7 @@ class OpenAIClassifier:
             needs_clarification=bool(data.get("needs_clarification")),
             note=str(data.get("note", "")),
             signals=signals,
+            jargon_terms=_str_tuple(data.get("jargon_terms"), "jargon_terms"),
             usage=usage,
         )
 

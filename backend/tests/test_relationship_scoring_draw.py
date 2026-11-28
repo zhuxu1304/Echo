@@ -59,9 +59,27 @@ class TestRelationship:
         assert not detect_repeat(case, Classification(topics=("smoking",)), state(disclosed=("smoking_status",)))
 
     def test_turn_signals_merge_empathy_and_repeat(self, case):
-        cls = Classification(topics=("smoking.amount",), empathy=True, signals=("jargon", "open_question", "bogus"))
-        sig = turn_signals(case, cls, state(disclosed=("smoking_amount",)), "How much do you smoke?")
-        assert sig == ("jargon", "open_question", "empathy", "repeat")
+        cls = Classification(
+            topics=("smoking.amount",), empathy=True,
+            signals=("jargon", "open_question", "bogus"), jargon_terms=("pack-years",),
+        )
+        sig = turn_signals(case, cls, state(disclosed=("smoking_amount",)), "Is it about 30 pack-years?")
+        assert sig == ("jargon", "empathy", "repeat")
+
+    def test_open_re_ask_for_detail_is_not_a_repeat(self, case):
+        cls = Classification(topics=("smoking.amount",))
+        sig = turn_signals(case, cls, state(disclosed=("smoking_amount",)), "Can you tell me more about your smoking?")
+        assert sig == ("open_question",)
+
+    def test_jargon_needs_evidence_in_the_utterance(self, case):
+        no_evidence = Classification(signals=("jargon",))
+        assert "jargon" not in turn_signals(case, no_evidence, state(), "Hello, I'm Dr Lee.")
+        lay_word = Classification(signals=("jargon",), jargon_terms=("Dr",))
+        assert "jargon" not in turn_signals(case, lay_word, state(), "Hello, I'm Dr Lee.")
+        lay_condition = Classification(signals=(), jargon_terms=("thrush",))
+        assert "jargon" not in turn_signals(case, lay_condition, state(), "Have you had any thrush?")
+        real = Classification(signals=(), jargon_terms=("dyspnoea",))
+        assert "jargon" in turn_signals(case, real, state(), "Any dyspnoea on exertion?")
 
     def test_classifier_open_question_label_is_overridden_by_grammar(self, case):
         cls = Classification(topics=("smoking.status",), signals=("open_question",))

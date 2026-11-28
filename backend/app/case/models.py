@@ -51,6 +51,8 @@ class Case(BaseModel):
     title: str
     summary: str
     working_diagnosis: str
+    # Topic group of the chief complaint: open follow-ups ('Tell me more') target it.
+    presenting_group: str | None = None
     evidence: tuple[str, ...]
     patient: PatientProfile
     sections: tuple[str, ...]
@@ -156,6 +158,8 @@ def _reference_errors(case: Case) -> list[str]:
         errors.append(f"duplicate persona id '{dup}'")
 
     known_subtopics, known_facts, known_groups = set(subtopic_ids), set(fact_ids), set(group_ids)
+    if case.presenting_group is not None and case.presenting_group not in known_groups:
+        errors.append(f"presenting_group '{case.presenting_group}' is not a topic group")
     for g in case.topics:
         if g.section not in case.sections:
             errors.append(f"group '{g.id}' uses unknown section '{g.section}'")

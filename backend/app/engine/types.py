@@ -32,6 +32,7 @@ class Classification(_Frozen):
     needs_clarification: bool = False
     note: str = ""
     signals: tuple[str, ...] = ()  # communication signals, see app.case.persona.SIGNALS
+    jargon_terms: tuple[str, ...] = ()  # evidence for the 'jargon' signal
     usage: CallUsage | None = Field(default=None, exclude=True)
 
 

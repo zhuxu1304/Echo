@@ -32,7 +32,10 @@ def decide(
     withheld: set[str] = set()
 
     for topic in classification.topics:
-        for fact_id, reason in _unlock_for_topic(case, persona, topic, current_trust, withheld):
+        follow_up = state.turns > 0
+        for fact_id, reason in _unlock_for_topic(
+            case, persona, topic, current_trust, withheld, follow_up
+        ):
             unlocked.setdefault(fact_id, reason)
 
     with_deps = _add_requirements(case, unlocked)
@@ -72,9 +75,17 @@ def _unlock_for_topic(
     topic: str,
     trust: int,
     withheld: set[str],
+    follow_up: bool = False,
 ) -> list[tuple[str, str]]:
     if topic == OPEN:
-        return [(f.id, "open question") for f in case.facts if persona.level_of(f) is Level.L0]
+        found = [(f.id, "open question") for f in case.facts if persona.level_of(f) is Level.L0]
+        # After the opener, an open invitation ('Tell me more') is about the chief complaint.
+        if follow_up and case.presenting_group:
+            found += [
+                (fid, "open follow-up on the presenting complaint")
+                for fid, _ in _unlock_group(case, persona, case.presenting_group)
+            ]
+        return found
     if case.is_group(topic):
         return _unlock_group(case, persona, topic)
     if case.is_subtopic(topic):
@@ -139,3 +150,12 @@ def _add_requirements(case: Case, unlocked: dict[str, str]) -> dict[str, str]:
                 result[req] = f"implied by {fact_id}"
                 stack.append(req)
     return result
+
+
+def recap_only(disclosure: Disclosure) -> Disclosure:
+    """A pure recap ('So... Have I got that right?') may confirm only facts already said.
+
+    Facts the student merely states in a summary are not credited, so guessing
+    details into a summary cannot earn history points.
+    """
+    return Disclosure(allowed_new=(), withheld=(), deferred=(), reasons={})

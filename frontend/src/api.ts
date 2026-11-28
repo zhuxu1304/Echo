@@ -7,6 +7,7 @@ import type {
   ExchangeView,
   GodView,
   ScoreCard,
+  ScoreTree,
   SessionOverrides,
   SessionView,
   StructuredHistory,
@@ -71,6 +72,7 @@ export const api = {
   history: (branchId: string, reveal: boolean) =>
     request<StructuredHistory>(`/api/branches/${branchId}/history?reveal=${reveal}`),
   score: (branchId: string) => request<ScoreCard>(`/api/branches/${branchId}/score`),
+  scoreTree: (sessionId: string) => request<ScoreTree>(`/api/sessions/${sessionId}/score-tree`),
   devOptions: () => request<DevOptions>("/api/dev/options"),
   godView: (branchId: string) => request<GodView>(`/api/dev/branches/${branchId}/god`),
   usage: (sessionId?: string) =>

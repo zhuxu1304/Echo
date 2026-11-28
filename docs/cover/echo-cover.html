@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Echo cover</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #17463a; }
+  svg { display: block; width: 1500px; height: 1000px; }
+  .word { font-family: Inter, -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; }
+</style>
+</head>
+<body>
+<!-- 3:2 project cover. Render at 1500x1000 (x2 for retina). -->
+<svg viewBox="0 0 1500 1000" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#256a55"/>
+      <stop offset="1" stop-color="#153f34"/>
+    </radialGradient>
+    <clipPath id="inside">
+      <circle cx="750" cy="400" r="198"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1500" height="1000" fill="url(#bg)"/>
+
+  <!-- Flatline across the canvas: quiet outside the bubble -->
+  <path d="M0 400 H545 M955 400 H1500"stroke="#fffefa" stroke-opacity=".22" stroke-width="6" fill="none"/>
+
+  <!-- Heartbeat: only alive inside the speech bubble -->
+  <g clip-path="url(#inside)">
+    <rect x="540" y="190" width="420" height="420" fill="#153f34" fill-opacity=".35"/>
+    <path d="M540 400 H612 L636 376 L660 400 H688 L716 268 L748 540 L778 400 H812 L834 380 L856 400 H960"
+          stroke="#fffefa" stroke-width="14" fill="none"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Speech bubble (Echo mark), tail bottom-left -->
+  <path d="M552.7 471.8 A210 210 0 1 1 678.2 597.3 L548 628 Z"
+        stroke="#fffefa" stroke-width="26" fill="none"
+        stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Wordmark + tagline -->
+  <text class="word" x="750" y="808" text-anchor="middle"
+        font-size="156" font-weight="700" letter-spacing="-5" fill="#fffefa">Echo</text>
+  <text class="word" x="750" y="880" text-anchor="middle"
+        font-size="40" font-weight="500" fill="#cfe3d8">A patient who answers <tspan font-style="italic" fill="#fffefa">how</tspan> you ask.</text>
+</svg>
+</body>
+</html>

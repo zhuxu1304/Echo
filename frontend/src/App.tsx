@@ -52,19 +52,20 @@ export default function App() {
     });
 
   const showCoaching = coachingMode || Boolean(session && reviewing);
+  const goHome = () => setSession(null);
 
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
+        <button type="button" className="brand" onClick={goHome} disabled={starting} aria-label="echo home">
           <img className="logo" src="/assets/echo-mark.png" width={32} height={32} alt="" />
           echo
-        </div>
+        </button>
         <div className="topbar-right">
           {showCoaching && <span className="badge">{reviewing && session ? "Review" : "Coaching Mode"}</span>}
           {showCoaching && llmMode && <span className={`badge mode-${llmMode}`}>LLM: {llmMode}</span>}
           {session && (
-            <button type="button" className="ghost" onClick={() => setSession(null)}>
+            <button type="button" className="ghost" onClick={goHome} disabled={starting}>
               Consultations
             </button>
           )}
